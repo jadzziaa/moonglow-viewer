@@ -749,6 +749,8 @@ fn a_robe_is_worn_at_its_wearer_s_size() {
         overlay: None,
         lights: Vec::new(),
         effect_lights: Vec::new(),
+        animation_replace: Vec::new(),
+        size: None,
     };
     let added = stage.add_preview(&lib, &preview, Mat4::IDENTITY).unwrap();
     assert!(added.missing.is_empty(), "{:?}", added.missing);

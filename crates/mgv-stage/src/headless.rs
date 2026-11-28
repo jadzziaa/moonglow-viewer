@@ -134,6 +134,7 @@ impl Shot {
             // (A studio light: no creature's shadow is cast from it.)
             casts_shadows: false,
             shadow_lift: 0.0,
+            shadow_radius: 0.0,
         })
     }
 }
