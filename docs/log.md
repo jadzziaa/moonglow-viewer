@@ -1,6 +1,7 @@
 # Update log
 
 ## 2026-11-28
+* **Update**: [Lighting and effects](manual/04-lighting-and-effects.md) and [the command line](manual/05-command-line.md): visual effects take the toolset's rows and hooks (Moonglow Toolset 5.6.0, as the game client showed them): hooks by the target's kind, none drawn where the target lacks its hook, a small target's ground model the medium one, a row with no type a duration effect.
 * **Update**: [The plan](PLAN.md) §10.11: inputs with no label are named for egui_kittest 0.37's check; egui_dock is the toolset's patched copy, its separators named.
 
 ## 2026-11-27

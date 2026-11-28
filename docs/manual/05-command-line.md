@@ -3,7 +3,7 @@ type: Manual Page
 title: The command line
 description: The mgv command-line tool - pictures, turntables, galleries, model information, decompiling, compiling and linting without a window.
 tags: [manual, command-line, mgv]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T21:53:51Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T22:40:12Z }
 ---
 
 # The command line
@@ -67,9 +67,9 @@ mgv lint mymodel.mdl --notes
   animated PNG (`-o`, default `NAME.png`) and, with `--frames DIR`, each
   frame as `NAME_0000.png`… (only the frames, without `-o`). `--json`
   prints what it wrote, the camera, and for each effect: its type
-  (`F` instant, `D` duration, `P` projectile, `B` beam), whether it
-  `loops` (a duration effect lasts and loops; the others play once and are
-  gone), its models and their `impact`, `duration` and `cessation` lengths
+  (`F` instant, `D` duration, `P` projectile, `B` beam; a row with none
+  is a duration effect, as the game keeps it), whether it `loops` (a
+  duration effect lasts and loops; the others play once), its models and their `impact`, `duration` and `cessation` lengths
   in seconds, the sounds it names (`SoundImpact`, `SoundDuration`,
   `SoundCessastion`) and its programmed effects (`progfx.2da` rows with
   their type, and the sounds type 11 names), which the viewer does not

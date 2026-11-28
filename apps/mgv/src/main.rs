@@ -221,7 +221,7 @@ struct ShotArgs {
     no_model_lights: bool,
     /// Visual effects to apply (`visualeffects.2da` rows; repeatable).
     #[arg(long = "vfx")]
-    vfx: Vec<usize>,
+    vfx: Vec<u32>,
     /// The light: `studio`, or `env:ROW` / `env:ROW:night` (an
     /// `environment.2da` preset, as an area's light).
     #[arg(long, default_value = "studio")]
@@ -798,7 +798,8 @@ fn staged_on(
     for row in &shot.vfx {
         let effect = mgv_stage::vfx::row(lib, *row)
             .ok_or_else(|| anyhow!("visualeffects.2da has no row {row}"))?;
-        let applied = mgv_stage::vfx::apply(&mut stage, lib, shown.base, &effect, size)?;
+        let applied =
+            mgv_stage::vfx::apply(&mut stage, lib, shown.base, shown.target, &effect, size)?;
         for m in applied.missing.iter().filter(|_| tell) {
             eprintln!("mgv: {}: model {m} not found", effect.label);
         }
@@ -864,10 +865,10 @@ fn clip_json(
             json!({
                 "row": e.row,
                 "label": e.label,
-                "type": e.kind.to_string(),
+                "type": mgv_stage::vfx::kind_letter(e.kind).to_string(),
                 // A duration effect lasts until it is removed, its
                 // `duration` animation looping; the others play once.
-                "loops": e.kind == 'D',
+                "loops": e.kind == mgv_stage::vfx::Kind::Duration,
                 "models": a.actors.iter().filter_map(|id| set.stage.actor(*id))
                     .map(|actor| actor.name.clone()).collect::<Vec<_>>(),
                 "missing_models": a.missing,

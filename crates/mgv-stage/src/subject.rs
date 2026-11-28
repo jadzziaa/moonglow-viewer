@@ -11,6 +11,7 @@ use mg_mdl::{Classification, Model};
 use mg_resman::ResKey;
 use mgv_library::{Kind, Library, Opened};
 
+use crate::vfx::Target;
 use crate::{ActorId, Animations, Placement, Stage, StageError, posed};
 
 /// What [`show`] put on the stage.
@@ -24,6 +25,9 @@ pub struct Shown {
     /// creature's; 3, medium, for the rest): which ground model an
     /// effect's row gives it ([`crate::vfx::VisualEffect::root_for`]).
     pub size: u32,
+    /// What its effects hang on, for their hooks: a blueprint's kind, or
+    /// for a model alone what it looks like ([`crate::vfx::target_of`]).
+    pub target: crate::vfx::Target,
 }
 
 /// The animations a model plays when shown on its own, in order (all but
@@ -93,6 +97,11 @@ pub fn front(model: &Model, animations: &Animations) -> f32 {
     }
 }
 
+/// A model shown alone: no parts, nothing missing, medium.
+fn alone(base: ActorId, target: Target) -> Shown {
+    Shown { base, parts: Vec::new(), missing: Vec::new(), size: crate::vfx::OBJECT_SIZE, target }
+}
+
 fn show_kind(stage: &mut Stage, lib: &Library, opened: &Opened) -> Result<Shown, StageError> {
     stage.clear();
     match opened.kind {
@@ -108,13 +117,14 @@ fn show_kind(stage: &mut Stage, lib: &Library, opened: &Opened) -> Result<Shown,
             );
             // A body part whose texture names nothing: its own name's.
             crate::part_textures(&mut actor.look, lib, &opened.name(), &model);
+            let target = crate::vfx::target_of(&model, &actor.animations);
             let base = stage.add(actor);
             play_default(stage, base);
             // Its walkmesh, for the overlay.
             if let Some((_, w)) = posed::walkmesh_for(lib, &opened.name()) {
                 stage.walkmeshes.push(posed::Walkmesh::new(&opened.name(), w, Some(base)));
             }
-            Ok(Shown { base, parts: Vec::new(), missing: Vec::new(), size: 3 })
+            Ok(alone(base, target))
         }
         Kind::Walkmesh => {
             // On the model it belongs to (same name), else alone.
@@ -136,10 +146,11 @@ fn show_kind(stage: &mut Stage, lib: &Library, opened: &Opened) -> Result<Shown,
             });
             let actor =
                 stage.actor_for(lib, &opened.name(), model, Placement::World(Mat4::IDENTITY));
+            let target = crate::vfx::target_of(&actor.model.model, &actor.animations);
             let base = stage.add(actor);
             play_default(stage, base);
             stage.walkmeshes.push(posed::Walkmesh::new(&opened.name(), walkmesh, Some(base)));
-            Ok(Shown { base, parts: Vec::new(), missing: Vec::new(), size: 3 })
+            Ok(alone(base, target))
         }
         Kind::Blueprint => {
             let key = opened
@@ -162,12 +173,16 @@ fn show_kind(stage: &mut Stage, lib: &Library, opened: &Opened) -> Result<Shown,
             if preview.idle.is_none() {
                 play_default(stage, added.base);
             }
-            let appearance = (key.restype == ResType::UTC)
-                .then(|| gff.root.get("Appearance_Type").and_then(|v| v.as_integer()))
-                .flatten()
-                .and_then(|row| usize::try_from(row).ok());
-            let size = appearance.map_or(3, |row| crate::vfx::size_of(lib, row));
-            Ok(Shown { base: added.base, parts: added.parts, missing: added.missing, size })
+            let target = match key.restype {
+                ResType::UTC => Target::Creature,
+                ResType::UTD => Target::Door,
+                ResType::UTP => Target::Placeable,
+                _ => stage.actor(added.base).map_or(Target::Placeable, |a| {
+                    crate::vfx::target_of(&a.model.model, &a.animations)
+                }),
+            };
+            let size = preview.size.unwrap_or(crate::vfx::OBJECT_SIZE);
+            Ok(Shown { base: added.base, parts: added.parts, missing: added.missing, size, target })
         }
         Kind::Material => {
             // On a sphere: a mesh whose texture is the material's name finds
@@ -178,7 +193,7 @@ fn show_kind(stage: &mut Stage, lib: &Library, opened: &Opened) -> Result<Shown,
             let actor =
                 stage.actor_for(lib, &name, Arc::new(sphere), Placement::World(Mat4::IDENTITY));
             let base = stage.add(actor);
-            Ok(Shown { base, parts: Vec::new(), missing: Vec::new(), size: 3 })
+            Ok(alone(base, Target::Placeable))
         }
         k => Err(StageError::NotShown(format!("{k:?}"))),
     }
@@ -207,8 +222,9 @@ pub fn show_creature(
     let preview = creature_preview(lib, look)?;
     let added = stage.add_preview(lib, &preview, Mat4::IDENTITY)?;
     stage.front = FACING_Y;
-    let size = crate::vfx::size_of(lib, look.appearance.into());
-    Ok(Shown { base: added.base, parts: added.parts, missing: added.missing, size })
+    let size = preview.size.unwrap_or(crate::vfx::OBJECT_SIZE);
+    let target = Target::Creature;
+    Ok(Shown { base: added.base, parts: added.parts, missing: added.missing, size, target })
 }
 
 /// A sphere of 1 m radius wearing a material (an MTR by name), for

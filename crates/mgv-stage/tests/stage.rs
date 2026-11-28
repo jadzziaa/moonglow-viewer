@@ -227,7 +227,9 @@ fn every_visual_effect_applies() {
         let shown = mgv_stage::subject::show_creature(&mut stage, &lib, &look).unwrap();
         for e in chunk {
             for size in [1, 3, 5] {
-                let applied = mgv_stage::vfx::apply(&mut stage, &lib, shown.base, e, size).unwrap();
+                let applied =
+                    mgv_stage::vfx::apply(&mut stage, &lib, shown.base, shown.target, e, size)
+                        .unwrap();
                 missing.extend(applied.missing.iter().map(|m| format!("{}: {m}", e.label)));
             }
         }
@@ -975,12 +977,14 @@ fn a_clip_is_framed_on_all_of_it_or_on_the_model() {
     let Some(gpu) = gpu() else { return };
     let mut lib = Library::open(Some(GameInstall::new(root, None, "en"))).unwrap();
     let opened = lib.open_input("nw_bandit001.utc").unwrap();
-    let set = |row: usize| {
+    let set = |row: u32| {
         let mut stage = Stage::new(gpu.clone());
         let shown = mgv_stage::subject::show(&mut stage, &lib, &opened).unwrap();
         assert_eq!(shown.size, 3, "a human: medium");
         let e = mgv_stage::vfx::row(&lib, row).unwrap();
-        let applied = mgv_stage::vfx::apply(&mut stage, &lib, shown.base, &e, shown.size).unwrap();
+        let applied =
+            mgv_stage::vfx::apply(&mut stage, &lib, shown.base, shown.target, &e, shown.size)
+                .unwrap();
         (stage, applied.actors)
     };
     let shot = Shot { fps: 6.0, ..Default::default() };

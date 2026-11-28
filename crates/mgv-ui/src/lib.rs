@@ -69,7 +69,7 @@ pub enum Action {
     /// The PLT colours of the model shown on its own (`None`: as opened).
     SetColors(Option<[u8; 10]>),
     /// Applies a `visualeffects.2da` row to what is shown.
-    ApplyEffect(usize),
+    ApplyEffect(u32),
     /// Ends an applied effect (its cessation plays).
     RemoveEffect(usize),
     /// Takes every effect off.
@@ -226,7 +226,9 @@ impl Doc {
 
     /// The `SIZECATEGORY` effects use (a creature's, else medium).
     pub fn size(&self, lib: &Library) -> u32 {
-        self.creature.map_or(3, |c| mgv_stage::vfx::size_of(lib, c.appearance.into()))
+        self.creature.map_or(mgv_stage::vfx::OBJECT_SIZE, |c| {
+            mgv_stage::vfx::size_of(lib, c.appearance.into())
+        })
     }
 
     /// The model key the editor's buffer stands for.
@@ -510,15 +512,15 @@ impl Viewer {
     }
 
     /// Applies a visual effect to what is shown.
-    fn apply_effect(&mut self, row: usize) {
+    fn apply_effect(&mut self, row: u32) {
         let (Some(doc), Some(g)) = (&self.doc, &mut self.gfx) else { return };
-        let Some(base) = doc.shown.as_ref().map(|s| s.base) else {
+        let Some((base, target)) = doc.shown.as_ref().map(|s| (s.base, s.target)) else {
             self.warn("Show a model or creature first.");
             return;
         };
         let Some(effect) = mgv_stage::vfx::row(&self.lib, row) else { return };
         let size = self.effects.size.unwrap_or_else(|| doc.size(&self.lib));
-        match mgv_stage::vfx::apply(&mut g.stage, &self.lib, base, &effect, size) {
+        match mgv_stage::vfx::apply(&mut g.stage, &self.lib, base, target, &effect, size) {
             Ok(applied) => {
                 for m in &applied.missing {
                     self.log.push(LogLine {
@@ -527,7 +529,7 @@ impl Viewer {
                     });
                 }
                 if applied.actors.is_empty() {
-                    self.warn(format!("{} has no model for this size", effect.label));
+                    self.warn(format!("{} has no model for this size or hook", effect.label));
                 }
                 self.effects.applied.push(applied);
             }

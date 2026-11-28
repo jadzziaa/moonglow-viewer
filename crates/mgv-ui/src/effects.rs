@@ -86,7 +86,8 @@ pub(crate) fn ui(app: &mut Viewer, ui: &mut Ui) {
                         .collect();
                     // (On one line, cut short in a narrow column: the
                     // wide layout's second column of the Right Dock.)
-                    let text = format!("{} {} ({})", v.row, v.label, v.kind);
+                    let text =
+                        format!("{} {} ({})", v.row, v.label, mgv_stage::vfx::kind_letter(v.kind));
                     let r = ui
                         .add(egui::Button::selectable(false, text.as_str()).truncate())
                         .on_hover_text(format!(
