@@ -13,7 +13,9 @@ use mg_mdl::{Classification, Model};
 use mgv_library::Library;
 
 use crate::{ActorId, Animations, Placement, PlayMode, Stage, StageError};
-pub use mg_preview::vfx::{CESSATION, Hook, Kind, OBJECT_SIZE, ProgFx, Target, VisualEffect};
+pub use mg_preview::vfx::{
+    CESSATION, Hook, Kind, OBJECT_SIZE, ProgFx, Target, VisualEffect, lasts, sequence,
+};
 
 /// Every row of `visualeffects.2da` with a model.
 pub fn table(lib: &Library) -> Vec<VisualEffect> {
@@ -99,24 +101,13 @@ pub fn apply(
         let has = |n: &str| actor.animations.find(n).is_some();
         let plays = mg_preview::vfx::sequence(&has, effect.kind, false);
         let lasts = mg_preview::vfx::lasts(&has, effect.kind, false);
-        let mode = |m: &mg_preview::play::Mode| match m {
-            mg_preview::play::Mode::Loop => PlayMode::Loop,
-            mg_preview::play::Mode::Once(_) => PlayMode::Once,
-        };
-        match plays.split_first() {
-            Some((first, rest)) => {
-                actor.player.play(Some(&first.animation), mode(&first.mode));
-                for p in rest {
-                    actor.player.queue.push_back((p.animation.clone(), mode(&p.mode)));
-                }
-            }
-            None => actor.player.play(None, PlayMode::Loop),
-        }
+        let nothing = plays.is_empty();
+        actor.player.sequence(plays);
         // One that does not last is gone as it ends, as the game removes it
         // (at once where it has nothing to play).
         if !lasts {
             actor.vanishes = true;
-            actor.visible = !plays.is_empty();
+            actor.visible = !nothing;
         }
         actors.push(stage.add(actor));
     }

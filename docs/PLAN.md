@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T07:45:15Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:08:17Z }
 ---
 
 # Moonglow Viewer: Plan
@@ -1414,3 +1414,44 @@ viewer:
 Not taken: the kit's `stack_seams_least`. The viewer's docks stack their
 panels in egui panels of their own (§10.9), not in a `StackLayout`, so
 the kit's seams have nothing to hold.
+
+### 10.12 Moonglow Toolset 5.6.0: animated objects in the viewer (M5, 2026-11-28)
+
+The toolset's animated objects (its `docs/animated-objects-proposal.md`,
+M0 to M4) moved the player and the visual effects' rules into
+`mg-preview`; M5 puts the viewer's stage on them.
+
+- **The pin**: v5.6.0 for the crates and the egui_dock patch. The key
+  light has no `shadow_radius` (it casts none).
+- **Effects** (`mgv_stage::vfx`): the rows, `progfx.2da` rows, sizes and
+  hooks are `mg_preview::vfx`'s, as the game client showed them. Hooks go
+  by the target's kind (`Target`): a blueprint's, or for a model shown
+  alone `vfx::target_of` (a door by its classification, a creature if it
+  stands or walks in the game's animations, else a placeable). A model
+  whose hook its target lacks is not drawn; a creature's ground is its
+  origin; the `S` column is never read (a small target takes the `M`
+  model); an empty `Type_FD` is a duration effect; a beam lasts. What
+  each model plays is `vfx::sequence` and `vfx::lasts`.
+- **The player** (`mgv_stage::Player`): the toolset's `play::Player`
+  inside a thin wrapper for what the Timeline does that it has no call
+  for: a time set by hand (`seek`) and the mode changed where it is
+  (`set_mode`), both by playing the animation again from that time; and
+  one speed kept from one animation to the next. Blends stay the stage's
+  (when the animation's name changes), so a time set by hand does not
+  blend; the player's own `blend_weight` is not read. `None` is the
+  rest pose (the stage gives the player no idle).
+- **An effect's model alone** plays as one fired at a location: its
+  `impact` once, held at its end; with none, its `duration` looped
+  (`subject::default_sequence`, `vfx::sequence(.., fired: true)`). It
+  stays held rather than going, as the area scene lets it, so the window
+  and a picture still show it. Pictures and galleries of effect models
+  with both an `impact` and a `duration` change with it.
+
+For the toolset (§10's upstream list): `play::Player::seek(time)` with no
+blend, and `play::Player::set_mode(mode)` in place, which the wrapper
+does by playing again.
+
+Waiting: drawing previews through `Composed` (the owner's ruling on the
+proposal's open question 1). `Composed` has no dangly meshes, so
+creatures' capes, hair and tails would stop swinging; the question is
+with the owner.

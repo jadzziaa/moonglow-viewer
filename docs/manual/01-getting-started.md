@@ -3,7 +3,7 @@ type: Manual Page
 title: Getting started
 description: What Moonglow Viewer needs, the ways to open models and game resources, and how each file type is shown.
 tags: [manual, opening, resources]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T15:21:24Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:08:17Z }
 ---
 
 # Getting started
@@ -45,7 +45,7 @@ folders and archives above the game; the viewer remembers them.
 
 | File | Shown as |
 | --- | --- |
-| `.mdl` (compiled or ASCII) | The model, playing what the game plays for its kind (a creature's pause, a placeable's default, a visual effect's impact then duration) |
+| `.mdl` (compiled or ASCII) | The model, playing what the game plays for its kind (a creature's pause, a placeable's default, a visual effect's as if fired at a spot on the ground: its impact once, held at its end, or where it has none its duration looped) |
 | `.wok`, `.pwk`, `.dwk` | The walkmesh |
 | `.tga`, `.dds`, `.plt` | The texture, with its mip levels, channels and TXI; a PLT with its layers colored |
 | `.utc`, `.uti`, `.utp`, `.utd` | The creature, item, placeable or door, assembled as the game shows it |

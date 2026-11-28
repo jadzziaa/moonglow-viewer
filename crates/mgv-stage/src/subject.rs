@@ -8,6 +8,7 @@ use mg_core::{ResRef, ResType};
 use mg_gff::Gff;
 use mg_mdl::walkmesh::{Walkmesh, WalkmeshKind};
 use mg_mdl::{Classification, Model};
+use mg_preview::play::{Mode, Play};
 use mg_resman::ResKey;
 use mgv_library::{Kind, Library, Opened};
 
@@ -30,38 +31,31 @@ pub struct Shown {
     pub target: crate::vfx::Target,
 }
 
-/// The animations a model plays when shown on its own, in order (all but
-/// the last once): what the game plays for its kind of model (the toolset's
-/// `notes_models.md` C1).
-pub fn default_sequence(model: &Model, anims: &Animations) -> Vec<String> {
+/// What a model plays when shown on its own: what the game plays for its
+/// kind of model (the toolset's `notes_models.md` C1), looped. An effect's
+/// model alone is one fired at a location, as the toolset's area scene
+/// plays it ([`mg_preview::vfx::sequence`]): its `impact` once, held at its
+/// end; with none, its `duration` (or the first it has of `conjure01`,
+/// `cast01`, `travel01`, `default`) looped.
+pub fn default_sequence(model: &Model, anims: &Animations) -> Vec<Play> {
     let has = |n: &str| anims.find(n).is_some();
-    let first = |names: &[&str]| names.iter().find(|n| has(n)).map(|n| n.to_string());
-    let seq: Vec<String> = match model.classification {
-        Classification::Effect => {
-            if has("impact") && has("duration") {
-                vec!["impact".into(), "duration".into()]
-            } else {
-                first(&["duration", "impact", "conjure01", "cast01", "travel01", "default"])
-                    .into_iter()
-                    .collect()
-            }
-        }
-        Classification::Character => {
-            first(&["pause1", "cpause1", "default", "on", "open"]).into_iter().collect()
-        }
-        Classification::Tile => first(&["tiledefault", "day", "default"]).into_iter().collect(),
-        Classification::Door => first(&["closed", "default"]).into_iter().collect(),
-        Classification::Other => first(&["default", "pause1", "cpause1"]).into_iter().collect(),
+    let first = |names: &[&str]| {
+        names.iter().find(|n| has(n)).map(|n| Play::new(*n, Mode::Loop)).into_iter().collect()
     };
-    seq
+    match model.classification {
+        Classification::Effect => crate::vfx::sequence(&has, crate::vfx::Kind::Duration, true),
+        Classification::Character => first(&["pause1", "cpause1", "default", "on", "open"]),
+        Classification::Tile => first(&["tiledefault", "day", "default"]),
+        Classification::Door => first(&["closed", "default"]),
+        Classification::Other => first(&["default", "pause1", "cpause1"]),
+    }
 }
 
 /// Starts an actor's default animations.
 pub fn play_default(stage: &mut Stage, id: ActorId) {
     let Some(a) = stage.actor_mut(id) else { return };
-    let seq = default_sequence(&a.model.model.clone(), &a.animations);
-    let names: Vec<&str> = seq.iter().map(String::as_str).collect();
-    a.player.sequence(&names);
+    let plays = default_sequence(&a.model.model.clone(), &a.animations);
+    a.player.sequence(plays);
 }
 
 /// Puts what was opened on the (cleared) stage and starts its default
@@ -282,5 +276,37 @@ pub fn material_sphere(name: &str, mtr: &mg_image::mtr::Mtr) -> Model {
         animation_scale: 1.0,
         nodes: vec![root, sphere],
         ..Default::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mg_preview::play::Then;
+
+    fn with(classification: Classification, names: &[&str]) -> (Model, Animations) {
+        let animations =
+            names.iter().map(|n| mg_mdl::Animation { name: n.to_string(), ..Default::default() });
+        let model = Model {
+            name: "m".into(),
+            classification,
+            animations: animations.collect(),
+            ..Default::default()
+        };
+        let shared = Arc::new(model.clone());
+        let anims = Animations(names.iter().map(|n| (n.to_string(), shared.clone())).collect());
+        (model, anims)
+    }
+
+    /// An effect alone is one fired at a location: its impact once, held;
+    /// with none, its duration looped.
+    #[test]
+    fn an_effect_alone_is_fired() {
+        let (m, a) = with(Classification::Effect, &["impact", "duration", "cessation"]);
+        assert_eq!(default_sequence(&m, &a), [Play::new("impact", Mode::Once(Then::Hold))]);
+        let (m, a) = with(Classification::Effect, &["duration"]);
+        assert_eq!(default_sequence(&m, &a), [Play::new("duration", Mode::Loop)]);
+        let (m, a) = with(Classification::Character, &["default", "cpause1"]);
+        assert_eq!(default_sequence(&m, &a), [Play::new("cpause1", Mode::Loop)]);
     }
 }

@@ -6,7 +6,7 @@ use glam::{Mat4, Vec3};
 use mg_resman::GameInstall;
 use mgv_library::Library;
 use mgv_stage::camera::View;
-use mgv_stage::{OrbitCamera, Placement, PlayMode, Stage, Viewport};
+use mgv_stage::{Mode, OrbitCamera, Placement, Play, PlayMode, Stage, Then, Viewport};
 
 /// A one-triangle model with a 1 s animation moving its mesh up 1 m, and a
 /// `hook` dummy at (0, 0, 2).
@@ -65,7 +65,7 @@ fn animation_play_once_holds_the_last_frame() {
     assert!((height(&stage) - 0.25).abs() < 1e-3, "{}", height(&stage));
 
     // Paused: time stands still.
-    stage.actor_mut(id).unwrap().player.playing = false;
+    stage.actor_mut(id).unwrap().player.set_playing(false);
     stage.step(&lib, 0.5);
     assert!((height(&stage) - 0.25).abs() < 1e-3);
     std::fs::remove_dir_all(&dir).unwrap();
@@ -85,7 +85,8 @@ doneanim sink mover\ndonemodel mover\n";
     lib.open_file(&dir.join("mover.mdl")).unwrap();
     let mut stage = Stage::new(gpu);
     let id = stage.add_model(&lib, "mover", Mat4::IDENTITY).unwrap();
-    stage.actor_mut(id).unwrap().player.sequence(&["rise", "sink"]);
+    let plays = vec![Play::new("rise", Mode::Once(Then::Hold)), Play::new("sink", Mode::Loop)];
+    stage.actor_mut(id).unwrap().player.sequence(plays);
     stage.step(&lib, 1.5);
     let a = stage.actor(id).unwrap();
     assert_eq!(a.current().map(|(n, _)| n), Some("sink"));
@@ -144,8 +145,8 @@ fn reload_keeps_the_animation() {
     assert_eq!(stage.reload(&lib), 1);
     let a = stage.actor(id).unwrap();
     assert!(a.model.model.node("extra").is_some());
-    assert_eq!(a.player.animation.as_deref(), Some("rise"));
-    assert!((a.player.time - 0.25).abs() < 1e-6);
+    assert_eq!(a.player.animation(), Some("rise"));
+    assert!((a.player.time() - 0.25).abs() < 1e-6);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

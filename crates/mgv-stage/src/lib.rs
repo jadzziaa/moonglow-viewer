@@ -37,6 +37,7 @@ use thiserror::Error;
 pub use actor::{Actor, ActorId, Animations, Look, Placement, PlayMode, Player};
 pub use camera::OrbitCamera;
 pub use lighting::Lighting;
+pub use mg_preview::play::{Mode, Play, Then};
 pub use render::{Viewport, set_shader_cache, shader_cache_dir};
 
 /// The game's own shaders draw unless switched off, as in Moonglow
@@ -338,7 +339,7 @@ impl Stage {
                         })
                     };
                     let current = own.or_else(idle).or_else(|| p.current.clone());
-                    let speed = if p.player.playing { p.player.speed } else { 0.0 };
+                    let speed = if p.player.playing() { p.player.speed() } else { 0.0 };
                     (current, dt * speed)
                 }
                 None => {
@@ -346,7 +347,7 @@ impl Stage {
                         let owner = actor.animations.owner(&name)?.clone();
                         Some(Current { name, owner, time })
                     });
-                    let speed = if actor.player.playing { actor.player.speed } else { 0.0 };
+                    let speed = if actor.player.playing() { actor.player.speed() } else { 0.0 };
                     (current, dt * speed)
                 }
             };
@@ -564,13 +565,13 @@ impl Stage {
     /// particles, swinging dangly meshes.
     pub fn animating(&self) -> bool {
         self.actors.iter().any(|a| {
-            (a.player.playing && a.current.is_some()) || a.particles_live() || a.dangly_moving()
+            (a.player.playing() && a.current.is_some()) || a.particles_live() || a.dangly_moving()
         })
     }
 
     /// Whether any actor plays (not paused): what moves by the clock moves.
     pub fn playing(&self) -> bool {
-        self.actors.iter().any(|a| a.player.playing)
+        self.actors.iter().any(|a| a.player.playing())
     }
 
     /// Picks up changed models from the library (after an edit, a file

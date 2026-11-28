@@ -999,7 +999,7 @@ pub(crate) fn timeline(app: &mut Viewer, ui: &mut Ui) {
     };
     let Some(a) = g.stage.actor_mut(base) else { return };
     let names: Vec<String> = a.animations.names().map(str::to_string).collect();
-    let current = a.player.animation.clone();
+    let current = a.player.animation().map(str::to_string);
     let found = current.as_deref().and_then(|n| a.animations.find(n));
     let length = found.map_or(0.0, |x| x.length);
     let events: Vec<(f32, String)> = found.map(|x| x.events.clone()).unwrap_or_default();
@@ -1014,7 +1014,7 @@ pub(crate) fn timeline(app: &mut Viewer, ui: &mut Ui) {
                 }
                 for n in &names {
                     if ui.selectable_label(current.as_deref() == Some(n), n).clicked() {
-                        let mode = a.player.mode;
+                        let mode = a.player.mode();
                         a.player.play(Some(n), mode);
                     }
                 }
@@ -1024,52 +1024,56 @@ pub(crate) fn timeline(app: &mut Viewer, ui: &mut Ui) {
             .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Animation"));
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.x = mg_uikit::joined_spacing(ui);
-            let (icon, words) = match a.player.playing {
+            let (icon, words) = match a.player.playing() {
                 true => (Icon::Pause, "Pause"),
                 false => (Icon::Play, "Play"),
             };
             if ui.add(IconButton::new(icon, words).joined(Join::Next)).clicked() {
-                a.player.playing = !a.player.playing;
+                let playing = a.player.playing();
+                a.player.set_playing(!playing);
             }
             let restart = IconButton::new(Icon::Restart, "Restart").joined(Join::Previous);
             if ui.add(restart).on_hover_text("From the start, emitters too").clicked() {
-                a.player.time = 0.0;
+                a.player.seek(0.0);
                 a.restart_particles();
             }
         });
         let modes = [(PlayMode::Loop, "Loop", ""), (PlayMode::Once, "Once", "")];
-        mg_uikit::segmented(ui, "Play mode", &mut a.player.mode, &modes);
+        let mut mode = a.player.mode();
+        mg_uikit::segmented(ui, "Play mode", &mut mode, &modes);
+        a.player.set_mode(mode);
+        let mut speed = a.player.speed();
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let number = egui::DragValue::new(&mut a.player.speed)
-                .range(0.05..=4.0)
-                .speed(0.01)
-                .fixed_decimals(2);
+            let number =
+                egui::DragValue::new(&mut speed).range(0.05..=4.0).speed(0.01).fixed_decimals(2);
             ui.add_sized([NUMBER_FIELD, ui.spacing().interact_size.y], number)
                 .on_hover_text("How fast it plays: 1 is the game's speed");
             // (Room for the slider where the row has it; else the number
             // alone.)
             if ui.available_width() > SPEED_SLIDER + 80.0 {
                 ui.spacing_mut().slider_width = SPEED_SLIDER;
-                let slider = egui::Slider::new(&mut a.player.speed, 0.05..=4.0)
-                    .logarithmic(true)
-                    .show_value(false);
+                let slider =
+                    egui::Slider::new(&mut speed, 0.05..=4.0).logarithmic(true).show_value(false);
                 mg_uikit::slider(ui, slider)
                     .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, "Speed"));
             }
             ui.label("Speed");
         });
+        if speed != a.player.speed() {
+            a.player.set_speed(speed);
+        }
     });
     if length > 0.0 && length < SINGLE_POSE {
         // A loop of a frame or two would throw the slider from end to end
         // every frame.
         ui.weak(format!("A single pose ({length:.2} s)"));
     } else if length > 0.0 {
-        let t = match a.player.mode {
-            PlayMode::Loop => a.player.time.rem_euclid(length),
-            PlayMode::Once => a.player.time.min(length),
+        let t = match a.player.mode() {
+            PlayMode::Loop => a.player.time().rem_euclid(length),
+            PlayMode::Once => a.player.time().min(length),
         };
         if let Some(t) = scrub(ui, t, length, &events) {
-            a.player.time = t;
+            a.player.seek(t);
         }
         if !events.is_empty() {
             let list: Vec<String> = events.iter().map(|(t, n)| format!("{n} {t:.2}s")).collect();

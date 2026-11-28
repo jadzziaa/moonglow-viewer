@@ -2,11 +2,11 @@
 //! meshes and lights, placed in the world or hanging from another actor's
 //! node.
 
-use std::collections::VecDeque;
 use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
 use mg_mdl::{Animation, Model};
+use mg_preview::play::{self, Mode, Play, Then};
 use mg_render::anim::Local;
 use mg_render::dangly::Dangly;
 use mg_render::particles::Particles;
@@ -16,7 +16,7 @@ use mg_render::{GpuModel, MeshState, PointLight, anim};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ActorId(pub usize);
 
-/// How an animation plays.
+/// How the Timeline plays an animation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PlayMode {
     /// Round and round.
@@ -26,54 +26,147 @@ pub enum PlayMode {
     Once,
 }
 
-/// What an actor is playing and where it is in it.
+impl PlayMode {
+    /// The toolset's mode for it.
+    pub fn mode(self) -> Mode {
+        match self {
+            PlayMode::Loop => Mode::Loop,
+            PlayMode::Once => Mode::Once(Then::Hold),
+        }
+    }
+
+    /// The Timeline's mode for one of the toolset's: anything played once
+    /// is `Once`.
+    pub fn of(mode: &Mode) -> PlayMode {
+        match mode {
+            Mode::Loop => PlayMode::Loop,
+            Mode::Once(_) => PlayMode::Once,
+        }
+    }
+}
+
+/// What an actor is playing and where it is in it: the toolset's player
+/// ([`mg_preview::play::Player`]), as the area scene plays its objects,
+/// with what the Timeline does besides: a time set by hand, the mode
+/// changed in place, a speed kept from one animation to the next. `None`
+/// is the rest pose. Blends are the stage's (when the animation's name
+/// changes), not the player's: a time set by hand does not blend.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Player {
-    /// `None`: the rest pose.
-    pub animation: Option<String>,
-    pub mode: PlayMode,
-    /// Seconds into the animation.
-    pub time: f32,
-    /// Playback speed (1 = as authored).
-    pub speed: f32,
-    pub playing: bool,
-    /// What plays after a `Once` animation ends.
-    pub queue: VecDeque<(String, PlayMode)>,
+    inner: play::Player,
+    /// The Timeline's speed, for whatever plays next.
+    speed: f32,
 }
 
 impl Default for Player {
     fn default() -> Player {
-        Player {
-            animation: None,
-            mode: PlayMode::Loop,
-            time: 0.0,
-            speed: 1.0,
-            playing: true,
-            queue: VecDeque::new(),
-        }
+        Player { inner: play::Player::new(), speed: 1.0 }
     }
 }
 
 impl Player {
-    /// Starts an animation from its beginning, clearing the queue.
+    /// Starts an animation from its beginning, clearing the queue (`None`:
+    /// the rest pose).
     pub fn play(&mut self, animation: Option<&str>, mode: PlayMode) {
-        self.animation = animation.map(str::to_string);
-        self.mode = mode;
-        self.time = 0.0;
-        self.queue.clear();
+        self.play_at(animation, mode, 0.0);
     }
 
-    /// Plays animations one after another (each but the last once).
-    pub fn sequence(&mut self, names: &[&str]) {
-        let Some((first, rest)) = names.split_first() else {
-            self.play(None, PlayMode::Loop);
+    fn play_at(&mut self, animation: Option<&str>, mode: PlayMode, start: f32) {
+        match animation {
+            Some(a) => {
+                let play = Play { speed: self.speed, start, ..Play::new(a, mode.mode()) };
+                self.inner.play(play);
+            }
+            None => self.inner.stop(),
+        }
+    }
+
+    /// Plays one after another, as given ([`mg_preview::vfx::sequence`],
+    /// [`crate::subject::default_sequence`]); nothing: the rest pose.
+    pub fn sequence(&mut self, plays: Vec<Play>) {
+        let mut plays = plays.into_iter();
+        let Some(first) = plays.next() else {
+            self.inner.stop();
             return;
         };
-        let mode = |last: bool| if last { PlayMode::Loop } else { PlayMode::Once };
-        self.play(Some(first), mode(rest.is_empty()));
-        for (i, n) in rest.iter().enumerate() {
-            self.queue.push_back((n.to_string(), mode(i + 1 == rest.len())));
+        self.inner.play(Play { speed: self.speed, ..first });
+        for p in plays {
+            self.inner.queue(Play { speed: self.speed, ..p });
         }
+    }
+
+    /// The animation playing (`None`: the rest pose).
+    pub fn animation(&self) -> Option<&str> {
+        self.inner.animation()
+    }
+
+    /// Seconds into it.
+    pub fn time(&self) -> f32 {
+        self.inner.time()
+    }
+
+    /// How it plays.
+    pub fn mode(&self) -> PlayMode {
+        self.inner.current().map_or(PlayMode::Loop, |p| PlayMode::of(&p.mode))
+    }
+
+    /// Plays what plays from `time` (seconds) in its mode, what was queued
+    /// dropped.
+    pub fn seek(&mut self, time: f32) {
+        let paused = self.inner.paused();
+        let (name, mode) = (self.animation().map(str::to_string), self.mode());
+        self.play_at(name.as_deref(), mode, time.max(0.0));
+        self.inner.pause(paused);
+    }
+
+    /// Plays what plays in another mode, from where it is.
+    pub fn set_mode(&mut self, mode: PlayMode) {
+        if mode != self.mode() {
+            let paused = self.inner.paused();
+            let name = self.animation().map(str::to_string);
+            self.play_at(name.as_deref(), mode, self.time());
+            self.inner.pause(paused);
+        }
+    }
+
+    /// Playback speed (1: as made).
+    pub fn speed(&self) -> f32 {
+        self.speed
+    }
+
+    pub fn set_speed(&mut self, speed: f32) {
+        self.speed = speed;
+        self.inner.set_speed(speed);
+    }
+
+    /// Whether time runs (not paused).
+    pub fn playing(&self) -> bool {
+        !self.inner.paused()
+    }
+
+    pub fn set_playing(&mut self, playing: bool) {
+        self.inner.pause(!playing);
+    }
+
+    /// Played once and holding its end, nothing after it.
+    pub fn held(&self) -> bool {
+        self.inner.held()
+    }
+
+    /// What is queued after what plays.
+    pub fn queued(&self) -> impl Iterator<Item = &Play> {
+        self.inner.queued()
+    }
+
+    /// The toolset's player.
+    pub fn inner(&self) -> &play::Player {
+        &self.inner
+    }
+
+    /// Moves on by `dt` seconds, `find` looking an animation up.
+    pub(crate) fn step<'a>(&mut self, dt: f32, find: &dyn Fn(&str) -> Option<&'a Animation>) {
+        let find = |n: Option<&str>| n.and_then(find);
+        self.inner.step(dt, &find, &mut Vec::new());
     }
 }
 
@@ -322,30 +415,14 @@ impl Actor {
     /// Advances the player by `dt` seconds of real time; returns the
     /// animation to sample and the time in it.
     pub(crate) fn advance(&mut self, dt: f32) -> Option<(String, f32)> {
-        let p = &mut self.player;
-        if p.playing {
-            p.time += dt * p.speed;
+        let animations = &self.animations;
+        self.player.step(dt, &|n| animations.find(n));
+        if self.vanishes && self.player.held() {
+            self.visible = false;
         }
-        loop {
-            let name = p.animation.clone()?;
-            let a = self.animations.find(&name)?;
-            if p.mode == PlayMode::Once && p.time >= a.length {
-                if let Some((next, mode)) = p.queue.pop_front() {
-                    p.time -= a.length;
-                    p.animation = Some(next);
-                    p.mode = mode;
-                    continue;
-                }
-                // Hold the last frame (times within the animation, its
-                // length included, are taken as they are).
-                let length = a.length;
-                if self.vanishes {
-                    self.visible = false;
-                }
-                return Some((name, length));
-            }
-            return Some((name, p.time));
-        }
+        let name = self.player.animation()?.to_string();
+        self.animations.find(&name)?;
+        Some((name, self.player.time()))
     }
 
     /// The nodes' transforms (relative to their parents) and the mesh state
@@ -500,13 +577,23 @@ mod tests {
     }
 
     #[test]
-    fn sequences_queue_all_but_the_last_once() {
+    fn the_timeline_sets_the_time_and_the_mode_in_place() {
         let mut p = Player::default();
-        p.sequence(&["impact", "duration"]);
-        assert_eq!(p.animation.as_deref(), Some("impact"));
-        assert_eq!(p.mode, PlayMode::Once);
-        assert_eq!(p.queue, VecDeque::from([("duration".to_string(), PlayMode::Loop)]));
-        p.sequence(&[]);
-        assert_eq!(p.animation, None);
+        p.set_speed(2.0);
+        p.sequence(vec![
+            Play::new("impact", Mode::Once(Then::Hold)),
+            Play::new("duration", Mode::Loop),
+        ]);
+        assert_eq!(p.animation(), Some("impact"));
+        assert_eq!(p.mode(), PlayMode::Once);
+        assert_eq!(p.queued().map(|q| q.animation.as_str()).collect::<Vec<_>>(), ["duration"]);
+        p.set_playing(false);
+        p.seek(0.5);
+        assert_eq!((p.animation(), p.time(), p.playing()), (Some("impact"), 0.5, false));
+        p.set_mode(PlayMode::Loop);
+        assert_eq!((p.mode(), p.time(), p.speed()), (PlayMode::Loop, 0.5, 2.0));
+        assert_eq!(p.queued().count(), 0, "set by hand, what was queued is dropped");
+        p.sequence(Vec::new());
+        assert_eq!(p.animation(), None);
     }
 }
