@@ -1,5 +1,8 @@
 # Update log
 
+## 2026-11-29
+* **Update**: [The plan](PLAN.md) §10.12: on the toolset after 5.6.0, previews swing by `Composed::swing` (the client's rule), held items' skins are drawn (bowstrings, whip lashes), bows sit in the left hand and crossbows are raised; the sweep again.
+
 ## 2026-11-28
 * **Update**: [The plan](PLAN.md) §10.12: dangly meshes swing in the model's own space, as the client swings them (Engine's finding): the object moving through the world swings nothing. M5 waits for the toolset's held-item skin fix (the owner's ruling).
 * **Update**: [The plan](PLAN.md) §10.12: previews are drawn through the toolset's `Composed`, one actor per composed model, dangly meshes swung by the viewer on its pose until `Composed` swings them (the owner's ruling, "Viewer M5 dangly: c"); a part without the animation plays none and a part with no attach node is not drawn, as the client draws them; the before-and-after sweep of the stock blueprints, and the bowstrings and whip lashes `Composed` hides.

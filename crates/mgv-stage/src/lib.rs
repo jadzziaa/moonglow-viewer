@@ -6,7 +6,7 @@
 //! base actor with its parts (body parts, equipment, wings, tails); a
 //! visual effect is actors hanging from its target's hooks. Unlike the
 //! toolset's `Composed`, every actor runs its own particles and dangly
-//! meshes.
+//! meshes (a preview's swing through `Composed::swing`).
 //!
 //! Time is explicit: [`Stage::step`] advances everything by `dt`, and
 //! [`Stage::scene`] gives the renderer's scene for a camera. Windows feed
@@ -29,7 +29,7 @@ use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
 use mg_mdl::Model;
-use mg_preview::compose::{Composed, Pose};
+use mg_preview::compose::{Composed, Pose, Swing};
 use mg_preview::{EffectLight, Preview};
 use mg_render::{Gpu, GpuModel, Instance, MeshState, PointLight, Scene, anim};
 use mgv_library::Library;
@@ -107,13 +107,6 @@ pub struct Stage {
     figures: Vec<Figure>,
 }
 
-/// Whether a preview's dangly meshes swing: the viewer's own swing
-/// (`mg_render::dangly`) run on `Composed`'s pose, as the owner ruled
-/// ("Viewer M5 dangly: c"), until the toolset's `Composed` swings them
-/// itself (PLAN §10.12): then this is where the viewer switches over.
-/// Swung in the model's own space, as the client swings them.
-const FIGURES_SWING: bool = true;
-
 /// The models a figure loaded, by name.
 type Loaded = Vec<(String, Arc<Model>)>;
 
@@ -141,6 +134,8 @@ pub(crate) struct Figure {
     /// animation's name changes, over its `transtime`): from, seconds since,
     /// its length.
     blend: Option<(Pose, f32, f32)>,
+    /// Its dangly meshes' swing (`Composed::swing`).
+    swing: Swing,
 }
 
 impl Figure {
@@ -361,6 +356,7 @@ impl Stage {
             last: None,
             drawn: None,
             blend: None,
+            swing: Swing::default(),
         });
         Ok(Added { base, parts: ids[1..].to_vec(), missing })
     }
@@ -408,7 +404,9 @@ impl Stage {
             if !blended {
                 fig.blend = None;
             }
-            let instances = c.instances_posed(&pose, asked, t, fig.transform);
+            // (The toolset's swing, in the model's space, as the client's.)
+            c.swing(&mut fig.swing, &pose, step_dt, Vec3::ZERO);
+            let instances = c.instances_swung(&pose, &fig.swing, asked, t, fig.transform);
             let emitting = c.emitting(asked, t);
             fig.drawn = Some(pose);
             fig.last = Some((asked.map(str::to_string), t));
@@ -418,18 +416,6 @@ impl Stage {
                 let pose = inst.pose.clone().unwrap_or_else(|| Arc::new(a.model.rest.clone()));
                 let state =
                     inst.state.clone().unwrap_or_else(|| Arc::new(MeshState::new(&a.model)));
-                let state = if FIGURES_SWING {
-                    // Swung in the figure's own space, as the client swings
-                    // them: what the animation moves swings, the figure
-                    // moving through the world does not.
-                    let in_model = fig.transform.inverse() * world;
-                    let mut state = (*state).clone();
-                    a.dangly.update(step_dt, &pose, in_model, Vec3::ZERO);
-                    a.dangly.apply(&mut state, &pose, in_model);
-                    Arc::new(state)
-                } else {
-                    state
-                };
                 for e in emitting.iter().filter(|e| e.source == k) {
                     let (kt, at) = (e.held_at.unwrap_or(t), fig.transform * e.transform);
                     a.particles.update(e.model, e.animation, kt, step_dt, &e.pose, at);
@@ -639,6 +625,9 @@ impl Stage {
                 fade_limit: self.lighting.fog.map_or(10_000.0, |f| f.end),
             }),
             light_shadows: None,
+            // (No light casts a creature's shadow here: `light_shadows`.)
+            light_shadows_by_day: false,
+            outlines: Vec::new(),
             line_shapes: Vec::new(),
         }
     }
@@ -690,9 +679,12 @@ impl Stage {
     /// Whether anything moves without input: animations playing, live
     /// particles, swinging dangly meshes.
     pub fn animating(&self) -> bool {
-        self.actors.iter().any(|a| {
-            (a.player.playing() && a.current.is_some()) || a.particles_live() || a.dangly_moving()
-        })
+        self.figures.iter().any(|f| f.swing.swung())
+            || self.actors.iter().any(|a| {
+                (a.player.playing() && a.current.is_some())
+                    || a.particles_live()
+                    || a.dangly_moving()
+            })
     }
 
     /// Whether any actor plays (not paused): what moves by the clock moves.

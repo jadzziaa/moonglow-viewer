@@ -43,7 +43,10 @@ pub fn default_sequence(model: &Model, anims: &Animations) -> Vec<Play> {
         names.iter().find(|n| has(n)).map(|n| Play::new(*n, Mode::Loop)).into_iter().collect()
     };
     match model.classification {
-        Classification::Effect => crate::vfx::sequence(&has, crate::vfx::Kind::Duration, true),
+        Classification::Effect => {
+            use mg_preview::vfx::{Applied, Kind};
+            crate::vfx::sequence(&has, Kind::Duration, Applied::AtLocation)
+        }
         Classification::Character => first(&["pause1", "cpause1", "default", "on", "open"]),
         Classification::Tile => first(&["tiledefault", "day", "default"]),
         Classification::Door => first(&["closed", "default"]),

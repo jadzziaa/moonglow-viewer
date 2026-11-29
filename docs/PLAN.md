@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T01:49:37Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T05:43:11Z }
 ---
 
 # Moonglow Viewer: Plan
@@ -1469,26 +1469,17 @@ does by playing again.
   worn parts' own materials (`worn_renames`, §10.4), carried lights and
   effect lamps recomputed each frame, and a reload that recomposes a
   figure whose models changed.
-- **Dangly meshes** swing by the viewer's own swing
-  (`mg_render::dangly`) run on `Composed`'s pose (`FIGURES_SWING` in
-  `mgv-stage`), in the model's own space, as the client swings them
-  (Engine's finding): what an animation moves swings, the object moving
-  through the world (or with what it hangs on) does not. A figure's
-  models swing in the figure's space (each instance's place with the
-  figure's transform taken off, as `Composed::instances_swung` does),
-  any other actor's in its own. 5.6.0's spring is the old one (reach
-  `displacement` × 0.5 × c / 255, `tightness` damping, `period` the
-  frequency); the client's (reach `displacement` × (1 − c / 255),
-  stiffness growing with c, `period` damping, 0 and 255 fixed) is
-  Engine's `mg_render::dangly` after 5.6.0, which leans on mg-render's
-  crate-private `uploaded` and so is not copied here. Past 5.6.0 the
-  viewer takes `Composed::swing` and `instances_swung` at that one call
-  site and drops its own.
-
+- **Dangly meshes** swing by the toolset's `Composed::swing`, drawn by
+  `Composed::instances_swung`, in the model's own space by the client's
+  rule (reach `displacement` × (1 − c / 255), stiffness growing with c,
+  `period` damping, 0 and 255 fixed): what an animation moves swings,
+  the object moving through the world does not. An actor outside a
+  figure (a model alone, an effect's) swings by `mg_render::dangly` in
+  its own space, by the same rule.
 - **The sweep** (every stock creature blueprint, 1,582, and every
   `appearance.2da`, `placeables.2da` and `doors.2da` row, drawn before and
   after): placeables and doors unchanged; appearance rows within rounding
-  (at most 2 pixels); 193 blueprints changed, 59 visibly. A tail whose
+  (at most 2 pixels); on 5.6.0, 193 blueprints changed, 59 visibly. A tail whose
   `tail` node the base lacks is gone (stock `Tail` 68 hung a horse over
   the bodak and the clay and bone golems, 153 on the orc chief); a mount
   stands at rest where its model lacks the rider's animation. And held
@@ -1498,12 +1489,11 @@ does by playing again.
   (`docs/findings.md`, "A skin mesh in a body part or a held item")
   tested only a held item's skin weighted to the creature's skeleton.
 
-For the toolset: dangly meshes in `Composed` (above; merged on its
-develop after 5.6.0); a held item's skin
-weighted to its own nodes drawn, as the game's bows and whips are
-(`without_skins`).
-
-M5 is released only once a toolset tag carries that held-item skin fix
-(the owner's ruling, "Viewer M5 skins: wait for toolset fix"): then
-the pin moves to it, the swing becomes `Composed::swing`, and the `.utc`
-sweep runs again.
+On the toolset after 5.6.0 (develop 4bda45d8, pinned by path until its
+tag): held items' own skins are drawn, posed by the item; bows are held
+in the left hand and a crossbow raised (`CROSSBOW_OVERLAY`). The sweep
+again, against the build before `Composed`: 451 blueprints differ, 76
+visibly: the tails and mounts above, every bow in the other hand with
+its string, crossbows raised, whips with their lashes. M5 is released
+once that tag is out (the owner's ruling, "Viewer M5 skins: wait for
+toolset fix"), the pin moved to it.

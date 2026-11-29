@@ -1076,7 +1076,7 @@ fn a_dangly_mesh_swings_by_its_animation_not_by_the_world() {
     let dir = scratch("swing");
     let flap = "node danglymesh flap\n  parent tri\n  diffuse 1 1 1\n  displacement 0.5\n\
   tightness 5\n  period 5\n  verts 3\n    0 0 0\n    1 0 0\n    0 1 0\n\
-  faces 1\n    0 1 2 1 0 0 0 0\n  constraints 3\n    255\n    255\n    255\nendnode\n";
+  faces 1\n    0 1 2 1 0 0 0 0\n  constraints 3\n    128\n    128\n    128\nendnode\n";
     let model = MOVER.replace("node dummy hook", &format!("{flap}node dummy hook"));
     std::fs::write(dir.join("mover.mdl"), model).unwrap();
     let mut lib = Library::open(None).unwrap();

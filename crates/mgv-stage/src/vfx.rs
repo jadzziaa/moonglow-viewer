@@ -99,8 +99,11 @@ pub fn apply(
             Placement::On { parent: on, node, scale: 1.0, follow: effect.follows(hook) };
         let mut actor = stage.actor_for(lib, name, m.clone(), placement);
         let has = |n: &str| actor.animations.find(n).is_some();
-        let plays = mg_preview::vfx::sequence(&has, effect.kind, false);
-        let lasts = mg_preview::vfx::lasts(&has, effect.kind, false);
+        // (Kept on its target, as the Effects panel applies it: an `F` or
+        // `P` row is fired whatever the duration.)
+        let applied = mg_preview::vfx::Applied::on_object(effect.kind, false);
+        let plays = mg_preview::vfx::sequence(&has, effect.kind, applied);
+        let lasts = mg_preview::vfx::lasts(&has, effect.kind, applied);
         let nothing = plays.is_empty();
         actor.player.sequence(plays);
         // One that does not last is gone as it ends, as the game removes it
