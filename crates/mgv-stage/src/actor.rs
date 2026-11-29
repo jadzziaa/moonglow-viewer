@@ -10,7 +10,7 @@ use mg_preview::play::{self, Mode, Play, Then};
 use mg_render::anim::Local;
 use mg_render::dangly::Dangly;
 use mg_render::particles::Particles;
-use mg_render::{GpuModel, MeshState, PointLight, anim};
+use mg_render::{GpuModel, Instance, MeshState, PointLight, anim};
 
 /// An actor's index in its stage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -223,9 +223,6 @@ pub struct Actor {
     pub player: Player,
     pub placement: Placement,
     pub look: Look,
-    /// Plays its parent's animation on its own nodes when it has none of
-    /// its own by that name (skinned robes and cloaks, wings, tails).
-    pub follows_parent: bool,
     pub visible: bool,
     /// It disappears once what it plays has ended (an animation played once
     /// with nothing after it): an instant visual effect's models, which the
@@ -250,17 +247,16 @@ pub struct Actor {
     /// Lights the actor carries besides its model's (a placeable
     /// blueprint's light): offset from its origin, colour, radius.
     pub carried: Vec<(Vec3, Vec3, f32)>,
-    /// An animation it plays over whichever it plays, moving only the
-    /// nodes it keys (`torchl`: a torch-bearer's left arm raised,
-    /// [`mg_preview::Preview::overlay`]); the parts it wears follow it.
-    pub overlay: Option<String>,
     /// The lights of its effects (its items' Light property,
     /// [`mg_preview::Preview::effect_lights`]).
     pub(crate) effect_lamps: Vec<EffectLamp>,
-    /// An item held in a hand (a weapon, a shield, a torch): its emitters
-    /// stand as its `equip` animation leaves them, as the client keys them
-    /// (a torch's flame and smoke are born only there).
-    pub held: bool,
+    /// The preview ([`crate::Figure`]) that poses it, by its index in the
+    /// stage: one of the models of a blueprint's look, drawn as the
+    /// toolset's `Composed` draws them. `None`: it plays on its own.
+    pub(crate) figure: Option<usize>,
+    /// What the last step drew of it, where a figure poses it: the
+    /// toolset's instance, its textures the viewer's ([`Actor::look`]).
+    pub(crate) drawn: Option<Instance>,
 }
 
 /// An effect's light on an actor ([`mg_preview::EffectLight`]): the effect
@@ -343,7 +339,6 @@ impl Actor {
             player: Player::default(),
             placement,
             look: Look::default(),
-            follows_parent: false,
             visible: true,
             vanishes: false,
             particles,
@@ -357,9 +352,9 @@ impl Actor {
             lights: Vec::new(),
             current: None,
             carried: Vec::new(),
-            overlay: None,
             effect_lamps: Vec::new(),
-            held: false,
+            figure: None,
+            drawn: None,
         }
     }
 
@@ -444,43 +439,6 @@ impl Actor {
         }
     }
 
-    /// [`Actor::sample`] for a part worn by another (a robe, a cloak), the
-    /// wearer's animation at the wearer's scale (`worn`: its
-    /// `setanimationscale`), as the game moves a worn model with the body's
-    /// bones. A robe's own model says 1: a dwarf's (0.66) played at a
-    /// human's size, its hem below the feet and its collar over the head.
-    /// The part's very own animations keep theirs.
-    /// The wearer's overlay (`over`) moves it too: a robe's sleeve follows
-    /// a torch-bearer's raised arm.
-    pub(crate) fn sample_worn(
-        &self,
-        anim: Option<&Animation>,
-        over: Option<&Animation>,
-        t: f32,
-        worn: f32,
-    ) -> (Vec<Local>, MeshState) {
-        let Some(a) = anim else { return self.sample(anim, None, t) };
-        let model = &self.model.model;
-        // (The toolset gives the worn pose composed: back to each node's
-        // place relative to its parent, for the transitions.)
-        let layers: Vec<(&Animation, f32)> =
-            std::iter::once((a, worn)).chain(over.map(|o| (o, worn))).collect();
-        let pose = anim::pose_worn_layers(model, &layers, t);
-        let locals = model
-            .nodes
-            .iter()
-            .enumerate()
-            .map(|(i, n)| {
-                let own = pose.get(i).copied().unwrap_or(Mat4::IDENTITY);
-                let parent = n.parent.filter(|&p| p < i).and_then(|p| pose.get(p).copied());
-                let local = parent.map_or(own, |p| p.inverse() * own);
-                let (scale, rotation, position) = local.to_scale_rotation_translation();
-                Local { position, rotation, scale: scale.x }
-            })
-            .collect();
-        (locals, anim::mesh_state(&self.model, a, t))
-    }
-
     /// The pose for this step: `locals`, or on the way to them from the
     /// last pose when the animation changed (over the new one's
     /// `transtime`, as the game blends).
@@ -527,21 +485,6 @@ impl Actor {
             }
         }
         (min.x <= max.x).then_some((min, max))
-    }
-}
-
-/// The animation and time an actor's emitters are keyed by: a held item's
-/// `equip` as it ends ([`Actor::held`], of its `model`), else what it
-/// plays.
-pub(crate) fn emitter_keys<'a>(
-    held: bool,
-    model: &'a Model,
-    anim: Option<&'a Animation>,
-    t: f32,
-) -> (Option<&'a Animation>, f32) {
-    match held.then(|| model.animation("equip")).flatten() {
-        Some(equip) => (Some(equip), equip.length),
-        None => (anim, t),
     }
 }
 

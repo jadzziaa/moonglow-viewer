@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:08:17Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:45:00Z }
 ---
 
 # Moonglow Viewer: Plan
@@ -1451,7 +1451,43 @@ For the toolset (§10's upstream list): `play::Player::seek(time)` with no
 blend, and `play::Player::set_mode(mode)` in place, which the wrapper
 does by playing again.
 
-Waiting: drawing previews through `Composed` (the owner's ruling on the
-proposal's open question 1). `Composed` has no dangly meshes, so
-creatures' capes, hair and tails would stop swinging; the question is
-with the owner.
+- **Previews through `Composed`** (the owner's rulings on the proposal's
+  open question 1, "Viewer M5 dangly: c"): a blueprint or appearance row
+  is composed by `mg_preview::compose::Composed`, as the area view
+  composes it, and the stage keeps one actor per composed model (a
+  *figure*: the base first, then its parts) so the Outliner, Inspector
+  and picking still see each model. Each step the stage plays the base's
+  animation on the toolset's player, samples and blends `Composed`'s
+  pose (a blend starts when the animation's name changes, over the
+  animation's `transtime`), and writes each actor's world, pose and
+  state from `Composed::instances_posed`; particles come from
+  `Composed::emitting`. What changes with it, as the client draws it: a
+  part whose model lacks the base's animation plays none (no fallback to
+  `creadyl`, `cpause1` or `pause1`), a part whose attach node the base
+  lacks is not drawn, and the Outliner shows `Composed`'s stand-in nodes
+  where a part rides the skeleton (`on_skeleton`). Kept the viewer's:
+  worn parts' own materials (`worn_renames`, §10.4), carried lights and
+  effect lamps recomputed each frame, and a reload that recomposes a
+  figure whose models changed.
+- **Dangly meshes** swing by the viewer's own swing
+  (`mg_render::dangly`) run on `Composed`'s pose (`FIGURES_SWING` in
+  `mgv-stage`). `Composed` has none; when the toolset adds them (for the
+  area view and the client, the owner's ruling), the viewer drops its own
+  and takes `Composed`'s at that one call site.
+
+- **The sweep** (every stock creature blueprint, 1,582, and every
+  `appearance.2da`, `placeables.2da` and `doors.2da` row, drawn before and
+  after): placeables and doors unchanged; appearance rows within rounding
+  (at most 2 pixels); 193 blueprints changed, 59 visibly. A tail whose
+  `tail` node the base lacks is gone (stock `Tail` 68 hung a horse over
+  the bodak and the clay and bone golems, 153 on the orc chief); a mount
+  stands at rest where its model lacks the rider's animation. And held
+  items' skin meshes are gone: a bow's string (`wbwln_m_*`) and a whip's
+  lash (`wwhip_m_*`), skins weighted to the item's own dummies, which
+  `compose::without_skins` hides; the client finding behind it
+  (`docs/findings.md`, "A skin mesh in a body part or a held item")
+  tested only a held item's skin weighted to the creature's skeleton.
+
+For the toolset: dangly meshes in `Composed` (above); a held item's skin
+weighted to its own nodes drawn, as the game's bows and whips are
+(`without_skins`).

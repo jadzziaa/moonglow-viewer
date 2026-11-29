@@ -71,6 +71,34 @@ fn animation_play_once_holds_the_last_frame() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// A preview is drawn through the toolset's `Composed`, posed by its
+/// base's player: paused, a time set by hand (the Timeline's scrub) moves
+/// it there, with no blend.
+#[test]
+fn a_preview_paused_goes_where_it_is_seeked() {
+    let Some(gpu) = gpu() else { return };
+    let dir = scratch("seek");
+    std::fs::write(dir.join("mover.mdl"), MOVER).unwrap();
+    let mut lib = Library::open(None).unwrap();
+    lib.open_file(&dir.join("mover.mdl")).unwrap();
+    let mut stage = Stage::new(gpu);
+    let added = stage.add_preview(&lib, &mg_preview::Preview::model("mover"), Mat4::IDENTITY);
+    let base = added.unwrap().base;
+    let tri = stage.actor(base).unwrap().model.model.node("tri").unwrap();
+    let height = |s: &Stage| s.actor(base).unwrap().pose()[tri].w_axis.z;
+    fn player(s: &mut Stage, id: mgv_stage::ActorId) -> &mut mgv_stage::Player {
+        &mut s.actor_mut(id).unwrap().player
+    }
+    player(&mut stage, base).play(Some("rise"), PlayMode::Loop);
+    player(&mut stage, base).set_playing(false);
+    stage.step(&lib, 0.25);
+    assert!(height(&stage).abs() < 1e-4, "paused: {}", height(&stage));
+    player(&mut stage, base).seek(0.75);
+    stage.step(&lib, 0.25);
+    assert!((height(&stage) - 0.75).abs() < 1e-3, "seeked: {}", height(&stage));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn sequences_move_on_to_the_next_animation() {
     let Some(gpu) = gpu() else { return };

@@ -29,6 +29,7 @@ use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
 use mg_mdl::Model;
+use mg_preview::compose::{Composed, Pose};
 use mg_preview::{EffectLight, Preview};
 use mg_render::{Gpu, GpuModel, Instance, MeshState, PointLight, Scene, anim};
 use mgv_library::Library;
@@ -102,6 +103,60 @@ pub struct Stage {
     rest_box: Option<(Vec3, Vec3)>,
     /// The ground's model, in the background colour it was made for.
     ground: Option<([f32; 3], Arc<GpuModel>)>,
+    /// The previews shown, each drawn through the toolset's `Composed`.
+    figures: Vec<Figure>,
+}
+
+/// Whether a preview's dangly meshes swing: the viewer's own swing
+/// (`mg_render::dangly`) run on `Composed`'s pose, as the owner ruled
+/// ("Viewer M5 dangly: c"), until the toolset's `Composed` swings them
+/// itself (PLAN §10.12): then this is where the viewer switches over.
+const FIGURES_SWING: bool = true;
+
+/// The models a figure loaded, by name.
+type Loaded = Vec<(String, Arc<Model>)>;
+
+/// A blueprint's or a 2DA row's look drawn as the toolset draws it
+/// (`mg_preview::compose::Composed`, as the area scene does): its base and
+/// parts posed together by the toolset's rules (a part with none of the
+/// animation plays none; a part whose node the base lacks is not drawn),
+/// each of its models an actor the stage writes the pose of, so that the
+/// Outliner, picking, overlays and effects' hooks see it as they see any
+/// actor. Its base actor's player is what it plays.
+#[derive(Debug)]
+pub(crate) struct Figure {
+    composed: Arc<Composed>,
+    preview: Preview,
+    transform: Mat4,
+    /// Its actors: the base, then `Composed`'s parts in its order.
+    actors: Vec<ActorId>,
+    /// The models it loaded by name, to tell when a reload changed one.
+    loaded: Loaded,
+    /// What it drew last: the animation (`None`: the rest pose) and time.
+    last: Option<(Option<String>, f32)>,
+    /// The pose drawn last, a blend's start when the animation changes.
+    drawn: Option<Pose>,
+    /// A blend into what plays (as the stage blends an actor: when the
+    /// animation's name changes, over its `transtime`): from, seconds since,
+    /// its length.
+    blend: Option<(Pose, f32, f32)>,
+}
+
+impl Figure {
+    /// Its `Composed`, loading the preview's models through the library and
+    /// noting which it loaded.
+    fn compose(gpu: &Gpu, lib: &Library, preview: &Preview) -> Option<(Composed, Loaded)> {
+        let loaded = std::sync::Mutex::new(Vec::new());
+        let load = |n: &str| {
+            let m = lib.model(n);
+            if let (Some(m), Ok(mut l)) = (&m, loaded.lock()) {
+                l.push((n.to_ascii_lowercase(), m.clone()));
+            }
+            m
+        };
+        let composed = Composed::new(gpu, preview, &load)?;
+        Some((composed, loaded.into_inner().unwrap_or_default()))
+    }
 }
 
 /// How dark the models' shadow is on the ground (an area's Shadow
@@ -176,6 +231,7 @@ impl Stage {
             shadow: false,
             rest_box: None,
             ground: None,
+            figures: Vec::new(),
         }
     }
 
@@ -186,6 +242,7 @@ impl Stage {
     /// Removes every actor.
     pub fn clear(&mut self) {
         self.actors.clear();
+        self.figures.clear();
         self.chunks.clear();
         self.chunk_models.clear();
         self.walkmeshes.clear();
@@ -247,56 +304,64 @@ impl Stage {
     }
 
     /// Adds a blueprint's or a 2DA row's preview: its base in the world,
-    /// its parts on the base's nodes, playing its idle animation.
+    /// its parts on the base, as the toolset's `Composed` draws them
+    /// ([`Figure`]), playing its idle animation.
     pub fn add_preview(
         &mut self,
         lib: &Library,
         preview: &Preview,
         transform: Mat4,
     ) -> Result<Added, StageError> {
-        let base_part = &preview.base;
-        let model = lib
-            .model(&base_part.model)
-            .ok_or_else(|| StageError::NoModel(base_part.model.clone()))?;
-        let mut base =
-            self.actor_for(lib, &base_part.model, model.clone(), Placement::World(transform));
-        base.look = look(base_part, lib);
-        if let Some(idle) = &preview.idle
-            && base.animations.find(idle).is_some()
+        let (composed, loaded) = Figure::compose(&self.gpu, lib, preview)
+            .ok_or_else(|| StageError::NoModel(preview.base.model.clone()))?;
+        let figure = self.figures.len();
+        // (The toolset's look of each, its renames of a worn part's
+        // textures taken as the viewer takes them: `textures::worn_renames`.)
+        let rest = composed.instances(None, 0.0, transform);
+        let mut ids = Vec::new();
+        for (i, gm) in composed.models().enumerate() {
+            let base = i == 0;
+            let name = if base { preview.base.model.clone() } else { gm.model.name.clone() };
+            let animations = match base {
+                true => Animations(anim::animations(&gm.model, &|n| lib.model(n))),
+                false => Animations::default(),
+            };
+            let at = if base { transform } else { Mat4::IDENTITY };
+            let mut actor = Actor::new(&name, gm.clone(), animations, Placement::World(at));
+            if let Some(inst) = rest.get(i) {
+                let renames =
+                    inst.textures.as_deref().map(|t| textures::worn_renames(lib.resman(), t));
+                let renames = renames.unwrap_or_default();
+                actor.look = Look {
+                    textures: (!renames.is_empty()).then(|| Arc::new(renames)),
+                    colors: inst.plt_colors,
+                    env_map: inst.env_map.clone(),
+                };
+            }
+            actor.figure = Some(figure);
+            ids.push(self.add(actor));
+        }
+        let base = ids[0];
+        let a = &mut self.actors[base.0];
+        if let Some(idle) = composed.idle.as_deref()
+            && composed.timed_by(Some(idle)).is_some()
         {
-            base.player.play(Some(idle), PlayMode::Loop);
+            a.player.play(Some(idle), PlayMode::Loop);
         }
-        base.carried = preview.lights.iter().map(|l| (l.offset, l.color, l.radius)).collect();
-        base.overlay = preview.overlay.clone();
-        base.effect_lamps = effect_lamps(lib, &model, &preview.effect_lights);
-        let base = self.add(base);
-        let mut parts = Vec::new();
-        let mut missing = Vec::new();
-        for p in &preview.parts {
-            let Some(m) = lib.model(&p.model) else {
-                missing.push(p.model.clone());
-                continue;
-            };
-            let node = p.attach.as_deref().and_then(|a| model.node(a));
-            let placement = Placement::On { parent: base, node, scale: p.scale, follow: true };
-            let part_look = look(p, lib);
-            let mut actor = if p.animated {
-                self.actor_for(lib, &p.model, m, placement)
-            } else {
-                // Parts that only follow a node play nothing of their own.
-                let gpu_model = Arc::new(GpuModel::new(&self.gpu, m));
-                Actor::new(&p.model, gpu_model, Animations::default(), placement)
-            };
-            actor.look = part_look;
-            actor.follows_parent = p.animated;
-            actor.held = p.item
-                && !p.animated
-                && p.attach
-                    .as_deref()
-                    .is_some_and(|n| HANDS.iter().any(|h| h.eq_ignore_ascii_case(n)));
-            parts.push(self.add(actor));
-        }
-        Ok(Added { base, parts, missing })
+        a.carried = preview.lights.iter().map(|l| (l.offset, l.color, l.radius)).collect();
+        a.effect_lamps = effect_lamps(lib, &a.model.model, &preview.effect_lights);
+        let missing = composed.missing.clone();
+        self.figures.push(Figure {
+            composed: Arc::new(composed),
+            preview: preview.clone(),
+            transform,
+            actors: ids.clone(),
+            loaded,
+            last: None,
+            drawn: None,
+            blend: None,
+        });
+        Ok(Added { base, parts: ids[1..].to_vec(), missing })
     }
 
     /// Advances everything by `dt` seconds.
@@ -312,9 +377,81 @@ impl Stage {
             }
         }
         let mut chunk_requests = Vec::new();
+        for fig in &mut self.figures {
+            let c = fig.composed.clone();
+            let Some(base) = self.actors.get_mut(fig.actors[0].0) else { continue };
+            base.player.step(dt, &|n| c.timed_by(Some(n)));
+            let asked = base.player.animation().map(str::to_string);
+            let t = base.player.time();
+            let step_dt = if base.player.playing() { dt * base.player.speed() } else { 0.0 };
+            base.current = asked.as_deref().and_then(|n| {
+                let owner = base.animations.owner(n)?.clone();
+                Some(Current { name: n.to_string(), owner, time: t })
+            });
+            let asked = asked.as_deref();
+            let to = c.sample(asked, t);
+            if fig.last.as_ref().map(|(n, _)| n.as_deref()) != Some(asked) {
+                let length = asked.and_then(|n| c.animation(Some(n))).map_or(0.0, |a| a.transtime);
+                fig.blend =
+                    fig.drawn.take().filter(|_| length > 0.0).map(|from| (from, 0.0, length));
+            }
+            let mut blended = false;
+            let pose = match &mut fig.blend {
+                Some((from, elapsed, length)) => {
+                    *elapsed += step_dt;
+                    blended = *elapsed < *length;
+                    if blended { c.blend(from, &to, *elapsed / *length) } else { to }
+                }
+                None => to,
+            };
+            if !blended {
+                fig.blend = None;
+            }
+            let instances = c.instances_posed(&pose, asked, t, fig.transform);
+            let emitting = c.emitting(asked, t);
+            fig.drawn = Some(pose);
+            fig.last = Some((asked.map(str::to_string), t));
+            for (k, (&id, inst)) in fig.actors.iter().zip(instances).enumerate() {
+                let Some(a) = self.actors.get_mut(id.0) else { continue };
+                let world = inst.transform;
+                let pose = inst.pose.clone().unwrap_or_else(|| Arc::new(a.model.rest.clone()));
+                let state =
+                    inst.state.clone().unwrap_or_else(|| Arc::new(MeshState::new(&a.model)));
+                let state = if FIGURES_SWING {
+                    let mut state = (*state).clone();
+                    a.dangly.update(step_dt, &pose, world, Vec3::ZERO);
+                    a.dangly.apply(&mut state, &pose, world);
+                    Arc::new(state)
+                } else {
+                    state
+                };
+                for e in emitting.iter().filter(|e| e.source == k) {
+                    let (kt, at) = (e.held_at.unwrap_or(t), fig.transform * e.transform);
+                    a.particles.update(e.model, e.animation, kt, step_dt, &e.pose, at);
+                    chunk_requests.extend(a.particles.chunks(
+                        e.model,
+                        e.animation,
+                        kt,
+                        &e.pose,
+                        at,
+                    ));
+                }
+                let anim = if k == 0 { asked.and_then(|n| c.animation(Some(n))) } else { None };
+                let mut lights = anim::lights(&a.model.model, anim, t, &pose, world, &main_light);
+                lights.extend(carried_lights(a, &pose, world, &main_light));
+                a.world = world;
+                a.pose = pose;
+                a.state = state;
+                a.lights = lights;
+                a.drawn = Some(Instance { textures: a.look.textures.clone(), ..inst });
+            }
+        }
         for i in 0..self.actors.len() {
             let (before, rest) = self.actors.split_at_mut(i);
             let actor = &mut rest[0];
+            if actor.figure.is_some() {
+                continue;
+            }
             let parent = match actor.placement {
                 Placement::On { parent, node, scale, follow } => {
                     before.get(parent.0).map(|p| (p, node, scale, follow))
@@ -322,51 +459,15 @@ impl Stage {
                 Placement::World(_) => None,
             };
 
-            // What it plays: its own animation, or its parent's.
-            let (current, step_dt) = match parent.filter(|_| actor.follows_parent) {
-                Some((p, _, _, _)) => {
-                    let own = p.current.as_ref().and_then(|c| {
-                        actor.animations.owner(&c.name).map(|owner| Current {
-                            name: c.name.clone(),
-                            owner: owner.clone(),
-                            time: c.time,
-                        })
-                    });
-                    let idle = || {
-                        ["creadyl", "cpause1", "pause1"].iter().find_map(|n| {
-                            let owner = actor.animations.owner(n)?;
-                            Some(Current { name: n.to_string(), owner: owner.clone(), time: 0.0 })
-                        })
-                    };
-                    let current = own.or_else(idle).or_else(|| p.current.clone());
-                    let speed = if p.player.playing() { p.player.speed() } else { 0.0 };
-                    (current, dt * speed)
-                }
-                None => {
-                    let current = actor.advance(dt).and_then(|(name, time)| {
-                        let owner = actor.animations.owner(&name)?.clone();
-                        Some(Current { name, owner, time })
-                    });
-                    let speed = if actor.player.playing() { actor.player.speed() } else { 0.0 };
-                    (current, dt * speed)
-                }
-            };
+            // What it plays.
+            let current = actor.advance(dt).and_then(|(name, time)| {
+                let owner = actor.animations.owner(&name)?.clone();
+                Some(Current { name, owner, time })
+            });
+            let step_dt = if actor.player.playing() { dt * actor.player.speed() } else { 0.0 };
             let anim = current.as_ref().and_then(Current::animation);
             let t = current.as_ref().map_or(0.0, |c| c.time);
-            // (A part that follows its wearer plays the wearer's
-            // animation at the wearer's scale.)
-            let worn = parent
-                .filter(|_| actor.follows_parent)
-                .map(|(p, ..)| p.model.model.animation_scale);
-            // (Its overlay over it, or its wearer's.)
-            let over = match parent.filter(|_| actor.follows_parent) {
-                Some((p, ..)) => p.overlay.as_deref().and_then(|n| p.animations.find(n)),
-                None => actor.overlay.as_deref().and_then(|n| actor.animations.find(n)),
-            };
-            let (locals, mut state) = match worn {
-                Some(worn) => actor.sample_worn(anim, over, t, worn),
-                None => actor.sample(anim, over, t),
-            };
+            let (locals, mut state) = actor.sample(anim, None, t);
             let name = |c: &Option<Current>| c.as_ref().map(|c| c.name.to_ascii_lowercase());
             let changed = (name(&current) != name(&actor.current)).then_some(anim);
             let pose = actor.transition(changed, locals, step_dt);
@@ -391,27 +492,12 @@ impl Stage {
             actor.dangly.update(step_dt, &pose, world, Vec3::ZERO);
             actor.dangly.apply(&mut state, &pose, world);
             let model = actor.model.model.clone();
-            let (keys, kt) = actor::emitter_keys(actor.held, &model, anim, t);
-            actor.particles.update(&model, keys, kt, step_dt, &pose, world);
-            for c in actor.particles.chunks(&model, keys, kt, &pose, world) {
+            actor.particles.update(&model, anim, t, step_dt, &pose, world);
+            for c in actor.particles.chunks(&model, anim, t, &pose, world) {
                 chunk_requests.push(c);
             }
             let mut lights = anim::lights(&model, anim, t, &pose, world, &main_light);
-            for &(offset, color, radius) in &actor.carried {
-                lights.push(PointLight::new(
-                    world.transform_point3(offset),
-                    color,
-                    radius,
-                    false,
-                    4,
-                ));
-            }
-            for e in &actor.effect_lamps {
-                let node =
-                    e.node.and_then(|n| pose.get(n)).map_or(Vec3::ZERO, |m| m.w_axis.truncate());
-                let at = world * Mat4::from_translation(node + e.offset);
-                lights.extend(e.lamp.placed(at, &main_light));
-            }
+            lights.extend(carried_lights(actor, &pose, world, &main_light));
 
             actor.world = world;
             actor.pose = Arc::new(pose);
@@ -465,21 +551,54 @@ impl Stage {
                 }
                 continue;
             }
-            instances.push(Instance {
-                pose: Some(a.pose.clone()),
-                state: Some(a.state.clone()),
-                env_map: a.look.env_map.clone(),
-                plt_colors: a.look.colors,
-                textures: a.look.textures.clone(),
-                ..Instance::new(a.model.clone(), a.world)
-            });
-            let (keys, kt) = actor::emitter_keys(a.held, &a.model.model, anim, t);
-            particles.extend(a.particles.batches(&a.model.model, keys, kt, &a.pose, a.world, view));
+            if let Some(drawn) = &a.drawn {
+                instances.push(drawn.clone());
+            } else {
+                instances.push(Instance {
+                    pose: Some(a.pose.clone()),
+                    state: Some(a.state.clone()),
+                    env_map: a.look.env_map.clone(),
+                    plt_colors: a.look.colors,
+                    textures: a.look.textures.clone(),
+                    ..Instance::new(a.model.clone(), a.world)
+                });
+            }
+            // (A figure's particles are its `Composed`'s: below.)
+            if a.figure.is_none() {
+                particles.extend(a.particles.batches(
+                    &a.model.model,
+                    anim,
+                    t,
+                    &a.pose,
+                    a.world,
+                    view,
+                ));
+            }
             if self.model_lights {
                 lights.extend(a.lights.iter().cloned());
             }
         }
         if !self.casters {
+            for fig in &self.figures {
+                let Some((asked, t)) = &fig.last else { continue };
+                for e in fig.composed.emitting(asked.as_deref(), *t) {
+                    let Some(a) = fig.actors.get(e.source).and_then(|id| self.actors.get(id.0))
+                    else {
+                        continue;
+                    };
+                    if a.visible {
+                        let (kt, at) = (e.held_at.unwrap_or(*t), fig.transform * e.transform);
+                        particles.extend(a.particles.batches(
+                            e.model,
+                            e.animation,
+                            kt,
+                            &e.pose,
+                            at,
+                            view,
+                        ));
+                    }
+                }
+            }
             instances.extend(self.chunks.iter().cloned());
         }
         let ground = match (&self.ground, self.rest_box) {
@@ -582,6 +701,9 @@ impl Stage {
     pub fn reload(&mut self, lib: &Library) -> usize {
         let mut changed = 0;
         for i in 0..self.actors.len() {
+            if self.actors[i].figure.is_some() {
+                continue;
+            }
             let name = self.actors[i].name.clone();
             let Some(model) = lib.model(&name) else { continue };
             let follows = !self.actors[i].animations.0.is_empty()
@@ -598,6 +720,38 @@ impl Stage {
             } else {
                 self.actors[i].animations = animations;
             }
+        }
+        // A preview whose models changed is composed again, its actors
+        // given the new models (what it plays kept).
+        for f in 0..self.figures.len() {
+            let fig = &self.figures[f];
+            let stale = fig.loaded.iter().any(|(name, was)| {
+                lib.model(name).is_some_and(|m| !Arc::ptr_eq(&m, was) && *m != **was)
+            });
+            if !stale {
+                continue;
+            }
+            let Some((composed, loaded)) = Figure::compose(&self.gpu, lib, &fig.preview) else {
+                continue;
+            };
+            // (Another number of models: the old look stays until it is
+            // shown again.)
+            if composed.models().count() != fig.actors.len() {
+                continue;
+            }
+            for (k, (gm, id)) in composed.models().zip(&fig.actors).enumerate() {
+                let animations = match k {
+                    0 => Animations(anim::animations(&gm.model, &|n| lib.model(n))),
+                    _ => Animations::default(),
+                };
+                if let Some(a) = self.actors.get_mut(id.0) {
+                    a.replace_model(gm.clone(), animations);
+                }
+            }
+            let fig = &mut self.figures[f];
+            (fig.composed, fig.loaded) = (Arc::new(composed), loaded);
+            (fig.drawn, fig.blend, fig.last) = (None, None, None);
+            changed += fig.actors.len();
         }
         self.chunk_models.clear();
         if changed > 0 {
@@ -649,18 +803,27 @@ pub(crate) fn part_textures(look: &mut Look, lib: &Library, name: &str, model: &
     look.textures = Some(Arc::new(map));
 }
 
-fn look(p: &mg_preview::Part, lib: &Library) -> Look {
-    let textures = textures::worn_renames(lib.resman(), &p.textures);
-    Look {
-        textures: (!textures.is_empty()).then(|| Arc::new(textures)),
-        colors: p.colors,
-        env_map: p.env_map.clone(),
+/// The lights an actor carries besides its model's light nodes: a
+/// placeable's light, and its effects' (its items' Light property), at the
+/// nodes of `pose` placed by `world`.
+fn carried_lights(
+    a: &Actor,
+    pose: &[Mat4],
+    world: Mat4,
+    main_light: &dyn Fn(usize) -> Option<Vec3>,
+) -> Vec<PointLight> {
+    let mut lights: Vec<PointLight> = (a.carried.iter())
+        .map(|&(offset, color, radius)| {
+            PointLight::new(world.transform_point3(offset), color, radius, false, 4)
+        })
+        .collect();
+    for e in &a.effect_lamps {
+        let node = e.node.and_then(|n| pose.get(n)).map_or(Vec3::ZERO, |m| m.w_axis.truncate());
+        let at = world * Mat4::from_translation(node + e.offset);
+        lights.extend(e.lamp.placed(at, main_light));
     }
+    lights
 }
-
-/// The nodes a held item hangs from (a weapon, a shield, a torch), as
-/// `mg_preview` tells them.
-const HANDS: [&str; 3] = ["rhand", "lhand", "lforearm"];
 
 /// The lights of a preview's effects on its base `model` ([`EffectLamp`]):
 /// each effect model's light nodes as its animation leaves them at its end
