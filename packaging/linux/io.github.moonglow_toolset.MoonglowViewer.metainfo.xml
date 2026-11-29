@@ -50,6 +50,11 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.6.0" date="2026-11-29">
+      <description>
+        <p>Creatures, visual effects and animation as the game shows them, on Moonglow Toolset's area view code: bows in the left hand with their strings, crossbows raised, whips with their lashes, stray tails not drawn; capes and hair swing as in the game; effects hang by the target's kind and a small creature gets the medium ground model; an effect's model alone plays as one cast at a spot; the Timeline plays on the toolset's player. Moonglow Toolset 5.7.0.</p>
+      </description>
+    </release>
     <release version="0.5.0" date="2026-11-28">
       <description>
         <p>A creature holding a torch raises it, its flame burns and its light lights what is around it. Pictures are framed on the model, not its smoke and flames. The Diagnostics counts stand after the title. Moonglow Toolset 5.5.0 and egui 0.37; the kept layout moves to the toolset's format.</p>
