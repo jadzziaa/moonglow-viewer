@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T05:43:11Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T07:22:43Z }
 ---
 
 # Moonglow Viewer: Plan
@@ -1415,13 +1415,13 @@ Not taken: the kit's `stack_seams_least`. The viewer's docks stack their
 panels in egui panels of their own (§10.9), not in a `StackLayout`, so
 the kit's seams have nothing to hold.
 
-### 10.12 Moonglow Toolset 5.6.0: animated objects in the viewer (M5, 2026-11-28)
+### 10.12 Moonglow Toolset 5.6.0 and 5.7.0: animated objects in the viewer (M5, 2026-11-28)
 
 The toolset's animated objects (its `docs/animated-objects-proposal.md`,
 M0 to M4) moved the player and the visual effects' rules into
 `mg-preview`; M5 puts the viewer's stage on them.
 
-- **The pin**: v5.6.0 for the crates and the egui_dock patch. The key
+- **The pin**: v5.7.0 (M5 began on v5.6.0) for the crates and the egui_dock patch. The key
   light has no `shadow_radius` (it casts none).
 - **Effects** (`mgv_stage::vfx`): the rows, `progfx.2da` rows, sizes and
   hooks are `mg_preview::vfx`'s, as the game client showed them. Hooks go
@@ -1489,11 +1489,10 @@ does by playing again.
   (`docs/findings.md`, "A skin mesh in a body part or a held item")
   tested only a held item's skin weighted to the creature's skeleton.
 
-On the toolset after 5.6.0 (develop 4bda45d8, pinned by path until its
-tag): held items' own skins are drawn, posed by the item; bows are held
+On Moonglow Toolset 5.7.0: held items' own skins are drawn, posed by the item; bows are held
 in the left hand and a crossbow raised (`CROSSBOW_OVERLAY`). The sweep
 again, against the build before `Composed`: 451 blueprints differ, 76
 visibly: the tails and mounts above, every bow in the other hand with
-its string, crossbows raised, whips with their lashes. M5 is released
-once that tag is out (the owner's ruling, "Viewer M5 skins: wait for
-toolset fix"), the pin moved to it.
+its string, crossbows raised, whips with their lashes. M5 waited for
+that release (the owner's ruling, "Viewer M5 skins: wait for toolset
+fix").

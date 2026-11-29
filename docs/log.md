@@ -1,6 +1,7 @@
 # Update log
 
 ## 2026-11-29
+* **Update**: [The plan](PLAN.md) §10.12: Moonglow Toolset 5.7.0 (the pin, from the toolset's develop); the sweep unchanged.
 * **Update**: [The plan](PLAN.md) §10.12: on the toolset after 5.6.0, previews swing by `Composed::swing` (the client's rule), held items' skins are drawn (bowstrings, whip lashes), bows sit in the left hand and crossbows are raised; the sweep again.
 
 ## 2026-11-28
