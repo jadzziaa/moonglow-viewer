@@ -1066,3 +1066,37 @@ fn a_worn_parts_meshes_keep_their_own_materials() {
     assert_eq!(kept, ["", "nowhere", "pmh0_head901"]);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A dangly mesh swings in its model's own space, as the client swings
+/// it: the model moving through the world swings nothing; an animation
+/// moving its node does.
+#[test]
+fn a_dangly_mesh_swings_by_its_animation_not_by_the_world() {
+    let Some(gpu) = gpu() else { return };
+    let dir = scratch("swing");
+    let flap = "node danglymesh flap\n  parent tri\n  diffuse 1 1 1\n  displacement 0.5\n\
+  tightness 5\n  period 5\n  verts 3\n    0 0 0\n    1 0 0\n    0 1 0\n\
+  faces 1\n    0 1 2 1 0 0 0 0\n  constraints 3\n    255\n    255\n    255\nendnode\n";
+    let model = MOVER.replace("node dummy hook", &format!("{flap}node dummy hook"));
+    std::fs::write(dir.join("mover.mdl"), model).unwrap();
+    let mut lib = Library::open(None).unwrap();
+    lib.open_file(&dir.join("mover.mdl")).unwrap();
+    let mut stage = Stage::new(gpu);
+    let id = stage.add_model(&lib, "mover", Mat4::IDENTITY).unwrap();
+    for _ in 0..3 {
+        stage.step(&lib, 1.0 / 30.0);
+    }
+    assert!(!stage.actor(id).unwrap().dangly_moving(), "at rest");
+
+    stage.actor_mut(id).unwrap().placement =
+        Placement::World(Mat4::from_translation(Vec3::X * 5.0));
+    stage.step(&lib, 1.0 / 30.0);
+    assert!(!stage.actor(id).unwrap().dangly_moving(), "moved through the world: no swing");
+
+    stage.actor_mut(id).unwrap().player.play(Some("rise"), PlayMode::Loop);
+    for _ in 0..3 {
+        stage.step(&lib, 1.0 / 30.0);
+    }
+    assert!(stage.actor(id).unwrap().dangly_moving(), "moved by its animation: swings");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

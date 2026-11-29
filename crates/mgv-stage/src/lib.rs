@@ -111,6 +111,7 @@ pub struct Stage {
 /// (`mg_render::dangly`) run on `Composed`'s pose, as the owner ruled
 /// ("Viewer M5 dangly: c"), until the toolset's `Composed` swings them
 /// itself (PLAN §10.12): then this is where the viewer switches over.
+/// Swung in the model's own space, as the client swings them.
 const FIGURES_SWING: bool = true;
 
 /// The models a figure loaded, by name.
@@ -418,9 +419,13 @@ impl Stage {
                 let state =
                     inst.state.clone().unwrap_or_else(|| Arc::new(MeshState::new(&a.model)));
                 let state = if FIGURES_SWING {
+                    // Swung in the figure's own space, as the client swings
+                    // them: what the animation moves swings, the figure
+                    // moving through the world does not.
+                    let in_model = fig.transform.inverse() * world;
                     let mut state = (*state).clone();
-                    a.dangly.update(step_dt, &pose, world, Vec3::ZERO);
-                    a.dangly.apply(&mut state, &pose, world);
+                    a.dangly.update(step_dt, &pose, in_model, Vec3::ZERO);
+                    a.dangly.apply(&mut state, &pose, in_model);
                     Arc::new(state)
                 } else {
                     state
@@ -489,8 +494,10 @@ impl Stage {
                 (Placement::On { .. }, None) => Mat4::IDENTITY,
             };
 
-            actor.dangly.update(step_dt, &pose, world, Vec3::ZERO);
-            actor.dangly.apply(&mut state, &pose, world);
+            // (Swung in the model's own space: its moving through the world,
+            // or with what it hangs on, swings nothing, as in the client.)
+            actor.dangly.update(step_dt, &pose, Mat4::IDENTITY, Vec3::ZERO);
+            actor.dangly.apply(&mut state, &pose, Mat4::IDENTITY);
             let model = actor.model.model.clone();
             actor.particles.update(&model, anim, t, step_dt, &pose, world);
             for c in actor.particles.chunks(&model, anim, t, &pose, world) {

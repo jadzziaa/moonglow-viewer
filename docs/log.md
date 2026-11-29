@@ -1,6 +1,7 @@
 # Update log
 
 ## 2026-11-28
+* **Update**: [The plan](PLAN.md) §10.12: dangly meshes swing in the model's own space, as the client swings them (Engine's finding): the object moving through the world swings nothing. M5 waits for the toolset's held-item skin fix (the owner's ruling).
 * **Update**: [The plan](PLAN.md) §10.12: previews are drawn through the toolset's `Composed`, one actor per composed model, dangly meshes swung by the viewer on its pose until `Composed` swings them (the owner's ruling, "Viewer M5 dangly: c"); a part without the animation plays none and a part with no attach node is not drawn, as the client draws them; the before-and-after sweep of the stock blueprints, and the bowstrings and whip lashes `Composed` hides.
 * **Update**: [The plan](PLAN.md) §10.12 and [getting started](manual/01-getting-started.md): Moonglow Toolset 5.6.0 (M5): the stage plays on the toolset's player and effect rules; an effect's model alone plays as one fired at a location.
 * **Update**: [Lighting and effects](manual/04-lighting-and-effects.md) and [the command line](manual/05-command-line.md): visual effects take the toolset's rows and hooks (Moonglow Toolset 5.6.0, as the game client showed them): hooks by the target's kind, none drawn where the target lacks its hook, a small target's ground model the medium one, a row with no type a duration effect.
