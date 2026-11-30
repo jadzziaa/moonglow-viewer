@@ -1461,7 +1461,7 @@ does by playing again.
   pose (a blend starts when the animation's name changes, over the
   animation's `transtime`), and writes each actor's world, pose and
   state from `Composed::instances_posed`; particles come from
-  `Composed::emitting`. What changes with it, as the client draws it: a
+  `Composed::emitting`. What changes with it (see the sweep below for what is shown): a
   part whose model lacks the base's animation plays none (no fallback to
   `creadyl`, `cpause1` or `pause1`), a part whose attach node the base
   lacks is not drawn, and the Outliner shows `Composed`'s stand-in nodes
@@ -1476,23 +1476,41 @@ does by playing again.
   the object moving through the world does not. An actor outside a
   figure (a model alone, an effect's) swings by `mg_render::dangly` in
   its own space, by the same rule.
-- **The sweep** (every stock creature blueprint, 1,582, and every
-  `appearance.2da`, `placeables.2da` and `doors.2da` row, drawn before and
-  after): placeables and doors unchanged; appearance rows within rounding
-  (at most 2 pixels); on 5.6.0, 193 blueprints changed, 59 visibly. A tail whose
-  `tail` node the base lacks is gone (stock `Tail` 68 hung a horse over
-  the bodak and the clay and bone golems, 153 on the orc chief); a mount
-  stands at rest where its model lacks the rider's animation. And held
-  items' skin meshes are gone: a bow's string (`wbwln_m_*`) and a whip's
-  lash (`wwhip_m_*`), skins weighted to the item's own dummies, which
-  `compose::without_skins` hides; the client finding behind it
-  (`docs/findings.md`, "A skin mesh in a body part or a held item")
-  tested only a held item's skin weighted to the creature's skeleton.
+- **The sweep**, done again on 2026-11-29 at one fixed camera per subject
+  (a render frames itself to its subject, so the first sweeps, reported
+  here as 76 visible changes, hid whole bodies moving). 1,582 stock
+  blueprints, the build before `Composed` (d5881a5) against 0.6.0: 382
+  pictures differ, 171 stock ones visibly (over 20 pixels by more than 8
+  levels). By the commit at which each changes:
+  - 2a886d9 (`Composed`): 124 bodies stand higher or lower (95 change in
+    nothing else). 0.5.0 played a supermodel's animation at the creature's
+    own `setanimationscale`; `Composed` multiplies the chain's
+    (`mg_mdl::animations_scaled`). All 124 shifts are the models' scales
+    times the root key to 0.0001 m, and the 1,458 others move nowhere. The
+    rule is the toolset's finding from the client on placeables; these
+    creatures were not compared with the client.
+  - 2a886d9: a mounted rider's shield (`x3_hummount001`) is not drawn:
+    phenotype 3's `pmh3` has no `lforearm` (0.5.0 drew it at the model's
+    origin). The rider and the horse do not move. **Unexplained** as to
+    the game.
+  - 2a886d9: a tail whose `tail` node the base lacks is gone (stock `Tail`
+    68, a horse: bodak, bone and clay golem, minotaur chief; 153, orc
+    chief). Read in the models; what the game draws is **unexplained**.
+  - 2a886d9: held items' skins (strings, lashes) gone; back at the
+    toolset's 0d5fae9d, with bows in the left hand and crossbows raised
+    (the toolset's client finding).
+  - 0d5fae9d: flails' and morningstars' heads are posed by their own
+    `default` (13 blueprints, the stinger's heavy flail among them).
+    **Unexplained** as to the game.
+  - b78c80d6, its `mg-render` half: gargoyles, stone golem, gelatinous
+    cube, and 65 placeable and door models. See-through meshes' draw order
+    is the likely rule, not isolated; e9f82cbb changes the cube again.
+  - 5.5.0 to 5.6.0 (e4826d09, 85d7e9e5: a soft particle's foot): 7
+    blueprints, before the base above.
 
-On Moonglow Toolset 5.7.0: held items' own skins are drawn, posed by the item; bows are held
-in the left hand and a crossbow raised (`CROSSBOW_OVERLAY`). The sweep
-again, against the build before `Composed`: 451 blueprints differ, 76
-visibly: the tails and mounts above, every bow in the other hand with
-its string, crossbows raised, whips with their lashes. M5 waited for
-that release (the owner's ruling, "Viewer M5 skins: wait for toolset
-fix").
+  Appearance rows (838, 818 with something to draw): 56 change visibly;
+  placeable and door models (1,499 drawn): 65. Earlier reports of these as
+  unchanged were on 5.6.0 and, for appearance rows, framed to the subject.
+  M5 waited for the toolset's held-item fix (the owner's ruling, "Viewer
+  M5 skins: wait for toolset fix"). The client comparison of the shield,
+  the flails, the tails and the shifts is Engine's and is not done.
