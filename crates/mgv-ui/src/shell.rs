@@ -1810,6 +1810,7 @@ mod tests {
         ] {
             let settings: Settings = ron::from_str(text).unwrap();
             assert!(!settings.show_grid);
+            let settings = Settings { game_root: viewer().settings.game_root, ..settings };
             let mut v = Viewer::new(settings, Box::new(NoDialogs));
             run(&egui::Context::default(), &mut v, board, 2);
             assert_eq!(v.settings.layout, new_layout(), "{text}");
