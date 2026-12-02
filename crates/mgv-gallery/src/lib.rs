@@ -8,8 +8,11 @@
 //! line's `mgv render` renders it, on one GPU device, in order.
 //!
 //! The output is deterministic (same inputs, same bytes: no dates), and
-//! re-running skips items whose inputs (the model, its supermodels and
-//! textures, the picture's settings) have not changed.
+//! re-running skips items whose inputs have not changed ([`input_hash`]):
+//! what is drawn (the model or the creature's parts, their supermodels and
+//! textures), the picture's settings, and what draws it ([`Drawn::of`]: the
+//! viewer, the toolset, the game's build and the GPU's driver).
+//! [`Options::verify`] draws the kept pictures again to prove the key.
 
 mod html;
 pub mod sheet;
@@ -24,7 +27,7 @@ use mg_resman::ResKey;
 use mgv_library::Library;
 use mgv_stage::headless::{self, Shot};
 use mgv_stage::subject::{self, CreatureLook};
-use mgv_stage::{Stage, Viewport};
+use mgv_stage::{Stage, Viewport, render};
 use serde_json::{Value, json};
 use thiserror::Error;
 
@@ -300,6 +303,40 @@ pub struct Options {
     pub title: String,
     /// Skip items whose inputs have not changed since the last run.
     pub incremental: bool,
+    /// Draw again the pictures [`Options::incremental`] would keep, and say
+    /// which came out different ([`Run::stale`]): a key that missed an
+    /// input. Their new pictures replace the old.
+    pub verify: bool,
+}
+
+/// What draws a gallery's pictures besides their inputs: the viewer's and
+/// the toolset's builds, the game's build and the GPU's driver. Part of
+/// every item's key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Drawn(String);
+
+impl Drawn {
+    pub fn of(lib: &Library, gpu: &Gpu) -> Drawn {
+        let a = gpu.device.adapter_info();
+        Drawn(format!(
+            "viewer {} toolset {} game {} gpu {} {:x}:{:x} {:?} driver {} {} {:?}",
+            env!("CARGO_PKG_VERSION"),
+            env!("MGV_TOOLSET_REV"),
+            lib.game_build().as_deref().unwrap_or("none"),
+            a.name,
+            a.vendor,
+            a.device,
+            a.device_type,
+            a.driver,
+            a.driver_info,
+            a.backend,
+        ))
+    }
+
+    /// As given (tests).
+    pub fn new(text: &str) -> Drawn {
+        Drawn(text.into())
+    }
 }
 
 /// One picture's record.
@@ -340,52 +377,99 @@ impl Fnv {
 /// by its vertices where they are drawn.
 const PICTURES: &str = "3";
 
-/// Everything that decides an item's picture: the shot, the model and its
-/// supermodels, and the textures its meshes name.
-fn input_hash(lib: &Library, item: &Item, shot: &Shot) -> String {
+/// Everything that decides an item's picture: what draws it (`drawn`), the
+/// shot, and what it draws. A model: it, its supermodels and the textures
+/// its meshes name. A file: its bytes, and the same for its supermodels and
+/// textures, those beside it first. A creature: its parts as the toolset
+/// composes them (each part's model, attachment, scale, colours and texture
+/// swaps), and the same for each part's model.
+pub fn input_hash(lib: &Library, item: &Item, shot: &Shot, drawn: &Drawn) -> String {
     let mut h = Fnv::new();
-    h.add(env!("CARGO_PKG_VERSION").as_bytes());
+    h.add(drawn.0.as_bytes());
     h.add(PICTURES.as_bytes());
     h.add(format!("{shot:?}").as_bytes());
     h.add(format!("{:?}", item.what).as_bytes());
-    let mut models: Vec<String> = match &item.what {
-        What::Model(n) => vec![n.clone()],
-        What::File(p) => {
-            if let Ok(d) = std::fs::read(p) {
+    let mut beside = None;
+    let mut models = Vec::new();
+    let mut textures = Vec::new();
+    match &item.what {
+        What::Model(n) => models.push(n.clone()),
+        What::File(p) => match std::fs::read(p) {
+            Ok(d) => {
                 h.add(&d);
+                beside = p.parent().map(files_in);
+                if let Ok(m) = mg_mdl::Model::read(&d) {
+                    named(&m, &mut models, &mut textures);
+                }
             }
-            Vec::new()
-        }
-        What::Creature(_) => Vec::new(),
-    };
+            Err(e) => h.add(e.to_string().as_bytes()),
+        },
+        What::Creature(look) => match subject::creature_preview(lib, look) {
+            Ok(p) => {
+                h.add(format!("{p:?}").as_bytes());
+                for part in std::iter::once(&p.base).chain(&p.parts) {
+                    models.push(part.model.clone());
+                    textures.extend(part.textures.values().cloned());
+                    textures.extend(part.env_map.clone());
+                }
+            }
+            Err(e) => h.add(e.to_string().as_bytes()),
+        },
+    }
     let mut seen = std::collections::HashSet::new();
     while let Some(name) = models.pop() {
-        if !seen.insert(name.clone()) || seen.len() > 32 {
+        if !seen.insert(name.to_ascii_lowercase()) || seen.len() > 256 {
             continue;
         }
-        let Some(key) = ResKey::parse(&name, ResType::MDL) else { continue };
-        let Some(data) = lib.get(&key) else { continue };
+        h.add(name.as_bytes());
+        let Some(data) = resource(lib, beside.as_ref(), &name, ResType::MDL) else { continue };
         h.add(&data);
         if let Ok(m) = mg_mdl::Model::read(&data) {
-            if let Some(s) = &m.supermodel {
-                models.push(s.clone());
-            }
-            for n in &m.nodes {
-                if let NodeKind::Mesh(mesh) = &n.kind {
-                    for t in mesh.textures.iter().flatten() {
-                        for ty in
-                            [ResType::MTR, ResType::DDS, ResType::TGA, ResType::PLT, ResType::TXI]
-                        {
-                            if let Some(d) = ResKey::parse(t, ty).and_then(|k| lib.get(&k)) {
-                                h.add(&d);
-                            }
-                        }
-                    }
-                }
+            named(&m, &mut models, &mut textures);
+        }
+    }
+    textures.sort();
+    textures.dedup();
+    for t in &textures {
+        h.add(t.as_bytes());
+        for ty in [ResType::MTR, ResType::DDS, ResType::TGA, ResType::PLT, ResType::TXI] {
+            if let Some(d) = resource(lib, beside.as_ref(), t, ty) {
+                h.add(&d);
             }
         }
     }
     format!("{:016x}", h.0)
+}
+
+/// A model's supermodel and the textures its meshes name.
+fn named(m: &mg_mdl::Model, models: &mut Vec<String>, textures: &mut Vec<String>) {
+    models.extend(m.supermodel.clone());
+    for n in &m.nodes {
+        if let NodeKind::Mesh(mesh) = &n.kind {
+            textures.extend(mesh.textures.iter().flatten().map(|t| t.to_ascii_lowercase()));
+        }
+    }
+}
+
+/// A folder's files by lower-case name.
+fn files_in(dir: &Path) -> BTreeMap<String, PathBuf> {
+    let entries = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    entries.map(|e| (e.file_name().to_string_lossy().to_ascii_lowercase(), e.path())).collect()
+}
+
+/// A resource's bytes: a file of that name beside the opened file first,
+/// as the library finds it once the file is opened, else the library's.
+fn resource(
+    lib: &Library,
+    beside: Option<&BTreeMap<String, PathBuf>>,
+    name: &str,
+    ty: ResType,
+) -> Option<Vec<u8>> {
+    let file = beside.and_then(|files| {
+        let name = format!("{}.{}", name.to_ascii_lowercase(), ty.extension()?);
+        std::fs::read(files.get(&name)?).ok()
+    });
+    file.or_else(|| Some(lib.get(&ResKey::parse(name, ty)?)?.into_owned()))
 }
 
 /// What a model holds, for the manifest.
@@ -447,26 +531,48 @@ pub fn run(
     let images = opts.out.join("images");
     std::fs::create_dir_all(&images).map_err(|e| io(&images, e))?;
     let before = if opts.incremental { previous(&opts.out) } else { BTreeMap::new() };
+    let drawn = Drawn::of(lib, gpu);
     let mut stage = Stage::new(gpu.clone());
     let mut viewport = Viewport::new(gpu);
     let mut entries = Vec::with_capacity(items.len());
+    let mut stale = Vec::new();
     for (i, item) in items.iter().enumerate() {
         progress(i, items.len(), item);
-        let hash = input_hash(lib, item, &opts.shot);
+        let hash = input_hash(lib, item, &opts.shot, &drawn);
         let file = format!("images/{}.png", item.id);
-        if let Some((h, info)) = before.get(&item.id)
-            && *h == hash
-            && opts.out.join(&file).is_file()
+        let path = opts.out.join(&file);
+        if let Some((_, info)) = before.get(&item.id).filter(|(h, _)| *h == hash)
+            && path.is_file()
         {
-            entries.push(Entry {
-                item: item.clone(),
-                image: Some(file),
-                hash,
-                info: info.clone(),
-                error: None,
-                rendered: false,
-            });
-            continue;
+            if !opts.verify {
+                entries.push(Entry {
+                    item: item.clone(),
+                    image: Some(file),
+                    hash,
+                    info: info.clone(),
+                    error: None,
+                    rendered: false,
+                });
+                continue;
+            }
+            // Drawn again: the same bytes, or the key missed an input (the
+            // new picture replaces the old below).
+            if let Ok(()) = show(&mut stage, lib, item) {
+                let png =
+                    render::png_bytes(&headless::still(&mut stage, &mut viewport, lib, &opts.shot));
+                if std::fs::read(&path).is_ok_and(|old| old == png) {
+                    entries.push(Entry {
+                        item: item.clone(),
+                        image: Some(file),
+                        hash,
+                        info: info.clone(),
+                        error: None,
+                        rendered: false,
+                    });
+                    continue;
+                }
+            }
+            stale.push(item.id.clone());
         }
         let shown = show(&mut stage, lib, item);
         let entry = match shown {
@@ -495,7 +601,7 @@ pub fn run(
         entries.push(entry);
     }
     write_index(&opts.out, &opts.title, &opts.shot, &entries)?;
-    Ok(Run { entries, shader_failures: viewport.shader_failures().to_vec() })
+    Ok(Run { entries, shader_failures: viewport.shader_failures().to_vec(), stale })
 }
 
 /// A gallery's pictures, and the game's shaders that could not be drawn
@@ -505,6 +611,9 @@ pub fn run(
 pub struct Run {
     pub entries: Vec<Entry>,
     pub shader_failures: Vec<(String, String)>,
+    /// With [`Options::verify`]: the items whose kept picture differed
+    /// from the one drawn again (or which no longer drew), by id.
+    pub stale: Vec<String>,
 }
 
 /// Puts an item on the stage, alone.
@@ -588,6 +697,68 @@ mod tests {
         assert_eq!(Source::parse("plc_*").unwrap(), Source::Pattern("plc_*".into()));
         assert!(Source::parse("2da:nothing").is_err());
         assert!(matches!(Source::parse("folder:/x").unwrap(), Source::Folder(_)));
+    }
+
+    fn model(name: &str, sup: &str, bitmap: &str) -> String {
+        format!(
+            "newmodel {name}\nsetsupermodel {name} {sup}\nclassification character\n\
+             beginmodelgeom {name}\nnode dummy {name}\n  parent NULL\nendnode\n\
+             node trimesh plane\n  parent {name}\n  bitmap {bitmap}\n  verts 3\n    0 0 0\n\
+             1 0 0\n    0 1 0\n  faces 1\n    0 1 2 1 0 0 0 0\nendnode\n\
+             endmodelgeom {name}\ndonemodel {name}\n"
+        )
+    }
+
+    /// A file's key follows the supermodel and the textures beside it, and
+    /// only them; a model's, the same through the library.
+    #[test]
+    fn a_file_s_key_follows_what_it_draws() {
+        let dir = std::env::temp_dir().join(format!("mgv-gallery-key-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let write = |f: &str, s: &str| std::fs::write(dir.join(f), s).unwrap();
+        write("a.mdl", &model("a", "sup1", "tex1"));
+        write("sup1.mdl", &model("sup1", "NULL", "tex2"));
+        write("TEX1.tga", "one");
+        write("tex2.tga", "two");
+        write("other.tga", "three");
+        let mut lib = Library::open(None).unwrap();
+        let shot = Shot::default();
+        let drawn = Drawn::new("test");
+        let file = Item {
+            id: "a".into(),
+            label: "a".into(),
+            group: None,
+            what: What::File(dir.join("a.mdl")),
+        };
+        let key = |lib: &Library, item: &Item| input_hash(lib, item, &shot, &drawn);
+        let first = key(&lib, &file);
+        assert_eq!(key(&lib, &file), first, "the same inputs, the same key");
+        write("other.tga", "changed");
+        assert_eq!(key(&lib, &file), first, "a texture it doesn't name");
+        write("TEX1.tga", "changed");
+        let second = key(&lib, &file);
+        assert_ne!(second, first, "its own texture (a name in any case)");
+        write("tex2.tga", "changed");
+        let third = key(&lib, &file);
+        assert_ne!(third, second, "its supermodel's texture");
+        write("sup1.mdl", &model("sup1", "NULL", "tex3"));
+        assert_ne!(key(&lib, &file), third, "its supermodel");
+        // A model by name: the same, through the library's layers.
+        write("tex3.tga", "new");
+        lib.add_folder(&dir);
+        let named =
+            Item { id: "a".into(), label: "a".into(), group: None, what: What::Model("a".into()) };
+        let before = key(&lib, &named);
+        write("tex3.tga", "changed");
+        lib.changed();
+        assert_ne!(key(&lib, &named), before, "a model's supermodel's texture");
+        assert_ne!(
+            input_hash(&lib, &named, &shot, &Drawn::new("another driver")),
+            key(&lib, &named),
+            "what draws it"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

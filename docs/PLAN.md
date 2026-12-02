@@ -1514,3 +1514,46 @@ does by playing again.
   M5 waited for the toolset's held-item fix (the owner's ruling, "Viewer
   M5 skins: wait for toolset fix"). The client comparison of the shield,
   the flails, the tails and the shifts is Engine's and is not done.
+
+
+### 10.13 Tidy-ups at Moonglow Toolset 5.7.0 (2026-12-02)
+
+The owner's rulings ("Tidy-ups: go", "Driver in key: yes", "mgv batch:
+gallery"), first part, at the current pin:
+
+- **The release names the compiled programs.** Both programs call
+  `mg_core::release::set` with their version at startup, so the toolset's
+  program cache (`mg-shader`) compiles anew for each viewer release.
+- **Gallery keys follow what a picture draws.** `input_hash` now hashes,
+  besides the item and the camera: for a model file, its bytes, its
+  supermodels and the textures it and they name, a file beside it before
+  the library's (as the library finds them once the file is opened); for a
+  creature, the toolset's `Preview` of its row and every part's model,
+  supermodels and textures; for a model by name, the same through the
+  load order. A texture is hashed in every type the game may take it from
+  (MTR, DDS, TGA, PLT, TXI). These are predicted inputs; the reads the
+  stage really makes come with the upstream hook (below).
+- **What draws it is in the key** (`Drawn`): the viewer's version, the
+  toolset's commit (from `Cargo.lock`, by `build.rs`), the game's build
+  (`bin/*/build.txt`, `Library::game_build`) and the graphics adapter
+  (name, vendor and device, type, driver and its version, back end). A
+  driver update redraws a gallery.
+- **`mgv gallery --verify-cache`** draws every kept picture again and
+  compares the bytes; a picture that differs is named, drawn anew and the
+  run fails. `Run::stale` lists them.
+- `mgv render` keeps no pictures, so it has no key; its compiled
+  programs are keyed by the release (above).
+
+Not in the key yet, for a reason: shaders from a hak (the stage's reads
+are not recorded at this pin) and the creature rules' fallbacks
+(`part_fallbacks`, worn renames) beyond what the `Preview` names. Both
+come with recorded reads, wanted upstream: a resource hook on the
+library's `ResMan` that lists what a render read.
+
+Tests: `a_file_s_key_follows_what_it_draws` (unit: a texture it names,
+its supermodel's texture, its supermodel, a model by name through a
+folder layer, the drawn key; a texture it does not name changes nothing),
+`a_creature_s_key_follows_its_parts` (corpus: a part's model overridden
+in a folder) and `verifying_the_cache_finds_a_changed_picture` (GPU: kept
+pictures drawn again are equal; one replaced on disk is named and redrawn).
+`the_game_build_is_read_from_bin` reads the build file.

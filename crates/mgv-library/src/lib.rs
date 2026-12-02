@@ -139,6 +139,13 @@ impl Library {
         self.install.as_ref()
     }
 
+    /// The game's build: the commit and date its `bin/<platform>/build.txt`
+    /// gives (every platform's says the same), `None` without a game or
+    /// the file. What a picture of the game's data is drawn from.
+    pub fn game_build(&self) -> Option<String> {
+        game_build(&self.install.as_ref()?.root)
+    }
+
     /// The game data (2DA tables, talk tables) over the whole stack.
     pub fn game(&self) -> &GameData {
         &self.game
@@ -370,9 +377,29 @@ fn archive_label(path: &Path) -> String {
     format!("archive:{}", path.display())
 }
 
+/// [`Library::game_build`] of the install at `root`.
+pub fn game_build(root: &Path) -> Option<String> {
+    let text = ["linux-x86", "win32", "macos", "linux-arm64"].iter().find_map(|dir| {
+        std::fs::read_to_string(root.join("bin").join(dir).join("build.txt")).ok()
+    })?;
+    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    (!lines.is_empty()).then(|| lines.join(" "))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_game_build_is_read_from_bin() {
+        let root = scratch("build");
+        assert_eq!(game_build(&root), None);
+        std::fs::create_dir_all(root.join("bin/win32")).unwrap();
+        std::fs::write(root.join("bin/win32/build.txt"), "26c6e57\nMon Oct  6 2025\n").unwrap();
+        assert_eq!(game_build(&root).as_deref(), Some("26c6e57 Mon Oct  6 2025"));
+        std::fs::write(root.join("bin/win32/build.txt"), "\n").unwrap();
+        assert_eq!(game_build(&root), None, "an empty file is no build");
+    }
 
     const CUBE: &str = "newmodel box\nsetsupermodel box NULL\nclassification character\n\
         beginmodelgeom box\nnode dummy box\n  parent NULL\nendnode\n\

@@ -2883,6 +2883,7 @@ dependencies = [
  "eframe",
  "egui",
  "egui-wgpu",
+ "mg-core",
  "mgv-stage",
  "mgv-ui",
  "rfd",

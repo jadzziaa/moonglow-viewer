@@ -80,8 +80,12 @@ mgv lint mymodel.mdl --notes
   ERF, or a folder. Writes `images/`, `index.html` (a page to browse and
   search them) and `manifest.json` (each item's model, classification,
   nodes, faces, animations and bounds). Running it again redraws only what
-  changed (the model, its supermodels or textures, or the picture's
-  settings); `--full` redraws everything.
+  changed: the model and its supermodels and textures (a file's, those
+  beside it first; a creature's, every part's), the picture's settings,
+  or what draws them (the viewer's and the toolset's builds, the game's
+  build, the graphics driver). `--full` redraws everything;
+  `--verify-cache` draws the pictures it would keep again and fails,
+  naming them, where one comes out different (the new picture is kept).
 - **Contact sheets** (`sheet`): model files, folders of them, resource
   names, or anything a gallery takes, into one PNG: a tile each (`--size`,
   320x320 unless given) with its name and its width, depth and height in

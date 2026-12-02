@@ -114,6 +114,10 @@ enum Cmd {
         /// Render everything again.
         #[arg(long)]
         full: bool,
+        /// Draw again the pictures a re-run would keep, and fail if any
+        /// comes out different (their new pictures replace the old).
+        #[arg(long, conflicts_with = "full")]
+        verify_cache: bool,
         /// At most this many items (the first ones).
         #[arg(long)]
         limit: Option<usize>,
@@ -335,6 +339,9 @@ enum CompileWith {
 }
 
 fn main() -> ExitCode {
+    // (The release names the compiled programs in their cache: each
+    // release compiles them anew.)
+    mg_core::release::set(env!("CARGO_PKG_VERSION"));
     // (The game's programs, once compiled, kept for the next run.)
     mgv_stage::set_shader_cache(mgv_stage::shader_cache_dir());
     match run(Cli::parse()) {
@@ -473,7 +480,7 @@ fn run(cli: Cli) -> Result<()> {
                 }
             }
         }
-        Cmd::Gallery { source, output, title, full, limit, shot } => {
+        Cmd::Gallery { source, output, title, full, verify_cache, limit, shot } => {
             let mut lib = library(&cli)?;
             let src = mgv_gallery::Source::parse(source)?;
             let mut items = mgv_gallery::select(&mut lib, &src)?;
@@ -489,6 +496,7 @@ fn run(cli: Cli) -> Result<()> {
                 out: output.clone(),
                 title: title.clone().unwrap_or_else(|| source.clone()),
                 incremental: !*full,
+                verify: *verify_cache,
             };
             let start = std::time::Instant::now();
             let run = mgv_gallery::run(&mut lib, &gpu, &items, &opts, &mut |i, n, item| {
@@ -515,6 +523,15 @@ fn run(cli: Cli) -> Result<()> {
                 start.elapsed().as_secs_f32(),
                 output.join("index.html").display()
             );
+            if !run.stale.is_empty() {
+                let shown: Vec<&str> = run.stale.iter().take(10).map(String::as_str).collect();
+                bail!(
+                    "{} kept pictures differ from what their inputs draw now (drawn anew): {}{}",
+                    run.stale.len(),
+                    shown.join(", "),
+                    if run.stale.len() > 10 { ", …" } else { "" }
+                );
+            }
         }
         Cmd::Sheet { inputs, output, columns, no_labels, limit, shot } => {
             let mut lib = library(&cli)?;

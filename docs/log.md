@@ -1,5 +1,8 @@
 # Update log
 
+## 2026-12-02
+* **Update**: [The plan](PLAN.md) §10.13 and [the command line](manual/05-command-line.md): gallery keys follow what a picture draws (a file's textures and supermodels beside it, a creature's parts) and what draws it (the viewer, the toolset, the game's build, the graphics driver); `mgv gallery --verify-cache`; the release names the compiled programs.
+
 ## 2026-11-29
 * **Correction**: [The plan](PLAN.md) §10.12: the sweep done again at fixed cameras. 171 stock blueprints change visibly, not 76; placeables, doors and appearance rows change too; the rider's shield, the tails and the flails' heads are unexplained until compared with the client.
 * **Update**: [The plan](PLAN.md) §10.12: Moonglow Toolset 5.7.0 (the pin, from the toolset's develop); the sweep unchanged.
