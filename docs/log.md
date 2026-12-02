@@ -1,6 +1,7 @@
 # Update log
 
 ## 2026-12-02
+* **Update**: [The plan](PLAN.md) §10.15: locks when asked (`mgv --lock`), as ruled, planned until a toolset release carries mg-lock.
 * **Update**: [The plan](PLAN.md) §10.14 and [the command line](manual/05-command-line.md): galleries take a list (`list:FILE`): models, blueprints, files and appearance rows, each with an optional box to frame it on; every item's input and camera are in the manifest, and a manifest given as the list draws from its cameras.
 * **Update**: [The plan](PLAN.md) §10.13 and [the command line](manual/05-command-line.md): gallery keys follow what a picture draws (a file's textures and supermodels beside it, a creature's parts) and what draws it (the viewer, the toolset, the game's build, the graphics driver); `mgv gallery --verify-cache`; the release names the compiled programs.
 

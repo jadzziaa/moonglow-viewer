@@ -1596,3 +1596,39 @@ Tests: `lists_are_read_line_by_line`, `cameras_round_trip_through_the_manifest`,
 boxed placeable, a blueprint and an appearance row; drawn again from its
 manifest, the same cameras and bytes; another model under the placeable's
 name drawn from the same camera; every kept picture verifies).
+
+
+### 10.15 Locks when asked: planned, waiting for a toolset release with mg-lock (2026-12-02)
+
+The owner's ruling "mgv locks: when asked", and the orchestrator's on the
+plan. Nothing is built until a toolset release carries `mg-lock` (the
+owner's word); it lands with that pin move, with `Scene`'s new `fills`
+(`Vec::new()` in `mgv-stage`) past v5.9.0.
+
+- **Without `--lock`, mgv takes nothing**, whatever the environment says,
+  and the GUI never locks (`docs/locks.md`: the owner's window never
+  waits). A caller's `MOONGLOW_LOCKS_HELD` alone never makes mgv take a
+  lock: a test binary or a script holding the quiet lock that runs mgv
+  would otherwise queue for GPU slots it never asked for.
+- **`mgv --lock`** (a global flag), for the commands that open a GPU
+  device (render, turntable, clip, gallery, sheet): the quiet lock shared,
+  then one GPU slot, in the machine's order, for the command's life (a
+  gallery one slot for its run). What `MOONGLOW_LOCKS_HELD` lists is not
+  taken again (`order::held_by_ancestors`, `order::check`); where it
+  lists `gpu`, no slot is taken: the caller's slot covers the run, and a
+  second could deadlock holders each waiting for one more.
+- The slot count is `mg_lock::slots::count()` (asked of the toolset:
+  `MG_TEST_GPUS`, else 4, shared with mg-testkit-gpu); mgv never reads
+  `MG_TEST_GPUS` itself.
+- Only the `*_in` APIs that return `Result` (`quiet::share_in`,
+  `slots::take_in`), never those that panic. A refusal or an order error:
+  its message on standard error, exit status 75. Waiting lines on standard
+  error; the wait is `common::wait_limit` (`MOONGLOW_LOCK_WAIT`).
+- Programs mgv starts (the engine compiler back end) are told what is held
+  (`order::told` in `MOONGLOW_LOCKS_HELD`).
+
+Tests: the decision as a pure function (flag, environment: what to take),
+with no flag, the flag alone, the flag under a caller's `quiet`, and under
+its `gpu`; and a command-line test with a scratch `XDG_STATE_HOME`: the
+quiet lock held alone, `mgv --lock render` with `MOONGLOW_LOCK_WAIT=0`
+exits 75 while `mgv render` runs.
