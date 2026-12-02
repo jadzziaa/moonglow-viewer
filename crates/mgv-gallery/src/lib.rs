@@ -20,14 +20,16 @@ pub mod sheet;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use glam::Vec3;
 use mg_core::ResType;
+use mg_image::Rgba;
 use mg_mdl::NodeKind;
 use mg_render::Gpu;
 use mg_resman::ResKey;
 use mgv_library::Library;
 use mgv_stage::headless::{self, Shot};
 use mgv_stage::subject::{self, CreatureLook};
-use mgv_stage::{Stage, Viewport, render};
+use mgv_stage::{OrbitCamera, Stage, Viewport, render};
 use serde_json::{Value, json};
 use thiserror::Error;
 
@@ -56,6 +58,9 @@ pub enum Source {
     Archive(PathBuf),
     /// Every model file in a folder.
     Folder(PathBuf),
+    /// The items a list names ([`list_items`]): a text file, a line each,
+    /// or an earlier gallery's `manifest.json`, its cameras kept.
+    List(PathBuf),
 }
 
 /// The 2DAs a gallery can follow.
@@ -85,7 +90,7 @@ impl Table {
 
 impl Source {
     /// From the command line: `2da:NAME`, `hak:FILE`, `folder:DIR`,
-    /// `pattern:TEXT`, or, without a prefix, a folder or archive that
+    /// `pattern:TEXT`, `list:FILE`, or, without a prefix, a folder or archive that
     /// exists, a 2DA's name, else a pattern.
     pub fn parse(s: &str) -> Result<Source, GalleryError> {
         if let Some((kind, rest)) = s.split_once(':')
@@ -100,7 +105,10 @@ impl Source {
                 "hak" | "mod" | "erf" | "archive" => Ok(Source::Archive(rest.into())),
                 "folder" | "dir" => Ok(Source::Folder(rest.into())),
                 "pattern" => Ok(Source::Pattern(rest.into())),
-                k => Err(GalleryError::Source(format!("{k}: use 2da:, hak:, folder: or pattern:"))),
+                "list" => Ok(Source::List(rest.into())),
+                k => Err(GalleryError::Source(format!(
+                    "{k}: use 2da:, hak:, folder:, pattern: or list:"
+                ))),
             };
         }
         let p = Path::new(s);
@@ -126,6 +134,34 @@ pub enum What {
     File(PathBuf),
     /// A creature by appearance row.
     Creature(CreatureLook),
+    /// A blueprint (UTC, UTI, UTP, UTD): a file, or a resource name with
+    /// its type (`nw_chicken.utc`).
+    Blueprint(String),
+}
+
+impl What {
+    /// As a list names it (`mgv render`'s input): a model's or blueprint's
+    /// name, a file's path, `appearance:ROW`.
+    pub fn input(&self) -> String {
+        match self {
+            What::Model(n) | What::Blueprint(n) => n.clone(),
+            What::File(p) => p.display().to_string(),
+            What::Creature(look) => format!("appearance:{}", look.appearance),
+        }
+    }
+}
+
+/// Where an item's camera looks from.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Frame {
+    /// Framed to what is drawn, as `mgv render` frames it.
+    #[default]
+    Subject,
+    /// Framed on a box (corners, meters), from the shot's angle and the
+    /// subject's front: the same box, the same distance whatever is drawn.
+    Box(Vec3, Vec3),
+    /// This camera, as an earlier gallery's manifest recorded it.
+    Camera(OrbitCamera),
 }
 
 /// One picture of a gallery.
@@ -137,6 +173,7 @@ pub struct Item {
     /// A heading it goes under (a 2DA row's label, say).
     pub group: Option<String>,
     pub what: What,
+    pub frame: Frame,
 }
 
 /// `*` (any run) and `?` (one character) matching, case-insensitive.
@@ -164,6 +201,7 @@ pub fn select(lib: &mut Library, source: &Source) -> Result<Vec<Item>, GalleryEr
         label: name.to_ascii_lowercase(),
         group: None,
         what: What::Model(name.to_ascii_lowercase()),
+        frame: Frame::Subject,
     };
     match source {
         Source::Pattern(p) => Ok(lib
@@ -190,7 +228,13 @@ pub fn select(lib: &mut Library, source: &Source) -> Result<Vec<Item>, GalleryEr
                         .file_stem()
                         .map(|s| s.to_string_lossy().to_lowercase())
                         .unwrap_or_default();
-                    Item { id: stem.clone(), label: stem, group: None, what: What::File(p) }
+                    Item {
+                        id: stem.clone(),
+                        label: stem,
+                        group: None,
+                        what: What::File(p),
+                        frame: Frame::Subject,
+                    }
                 })
                 .collect())
         }
@@ -211,6 +255,7 @@ pub fn select(lib: &mut Library, source: &Source) -> Result<Vec<Item>, GalleryEr
             Ok(names.iter().map(|n| model_item(n)).collect())
         }
         Source::Table(t) => table_items(lib, *t),
+        Source::List(path) => list_items(path),
     }
 }
 
@@ -230,6 +275,7 @@ fn table_items(lib: &Library, t: Table) -> Result<Vec<Item>, GalleryError> {
                     label: format!("{row}: {label}"),
                     group: None,
                     what: What::Model(model.to_ascii_lowercase()),
+                    frame: Frame::Subject,
                 });
             }
         }
@@ -243,6 +289,7 @@ fn table_items(lib: &Library, t: Table) -> Result<Vec<Item>, GalleryError> {
                     label: format!("{row}: {label}"),
                     group: None,
                     what: What::Creature(CreatureLook::new(row as u16)),
+                    frame: Frame::Subject,
                 });
             }
         }
@@ -264,6 +311,7 @@ fn table_items(lib: &Library, t: Table) -> Result<Vec<Item>, GalleryError> {
                     label: format!("{row}: {label}"),
                     group: cell(&tb, row, "Type_FD"),
                     what: What::Model(model.to_ascii_lowercase()),
+                    frame: Frame::Subject,
                 });
             }
         }
@@ -281,6 +329,7 @@ fn table_items(lib: &Library, t: Table) -> Result<Vec<Item>, GalleryError> {
                         label: format!("{label} ({table} {row})"),
                         group: Some(table.into()),
                         what: What::Model(model.to_ascii_lowercase()),
+                        frame: Frame::Subject,
                     });
                 }
             }
@@ -339,6 +388,176 @@ impl Drawn {
     }
 }
 
+/// The items of a list. A `.json` file is an earlier gallery's manifest:
+/// each item's input, id, label and group, and its camera, so the pictures
+/// are taken from where that gallery's were. Any other file is text, an
+/// item a line: what `mgv render` takes (a model's name, a blueprint's
+/// `name.utc`, a file, `appearance:ROW`), then optionally a box to frame
+/// it on, six numbers (`min x y z`, `max x y z`, meters). Empty lines and
+/// lines starting with `#` are skipped. Ids are the inputs' names, made
+/// safe for a file name and unique in order.
+pub fn list_items(path: &Path) -> Result<Vec<Item>, GalleryError> {
+    let text = std::fs::read_to_string(path).map_err(|e| io(path, e))?;
+    let bad = |line: usize, why: String| {
+        GalleryError::Source(format!("{}:{line}: {why}", path.display()))
+    };
+    let mut ids = std::collections::HashSet::new();
+    let mut unique = |name: &str| {
+        let base = safe_id(name);
+        let mut id = base.clone();
+        let mut n = 1;
+        while !ids.insert(id.clone()) {
+            n += 1;
+            id = format!("{base}_{n}");
+        }
+        id
+    };
+    let mut out = Vec::new();
+    if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")) {
+        let v: Value = serde_json::from_str(&text).map_err(|e| bad(e.line(), e.to_string()))?;
+        let entries = v["items"].as_array().ok_or_else(|| bad(1, "no items".into()))?;
+        for (i, e) in entries.iter().enumerate() {
+            let at = |why: &str| bad(1, format!("item {i}: {why}"));
+            let input = e["input"]
+                .as_str()
+                .ok_or_else(|| at("no input (a manifest from before Moonglow Viewer 0.7)"))?;
+            let what = what_of(input).map_err(|w| at(&w))?;
+            let frame = match camera_of(&e["camera"]) {
+                Some(c) => Frame::Camera(c),
+                None => Frame::Subject,
+            };
+            let id = unique(e["id"].as_str().unwrap_or(input));
+            let label = e["label"].as_str().unwrap_or(input).to_string();
+            let group = e["group"].as_str().map(str::to_string);
+            out.push(Item { id, label, group, what, frame });
+        }
+        return Ok(out);
+    }
+    for (n, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (input, frame) = split_box(line).map_err(|w| bad(n + 1, w))?;
+        let what = what_of(input).map_err(|w| bad(n + 1, w))?;
+        let name = match &what {
+            What::File(p) => p.file_stem().map(|s| s.to_string_lossy().into_owned()),
+            What::Creature(look) => Some(format!("appearance_{}", look.appearance)),
+            _ => None,
+        };
+        let id = unique(name.as_deref().unwrap_or(input));
+        out.push(Item { id, label: input.to_string(), group: None, what, frame });
+    }
+    Ok(out)
+}
+
+/// A list line's input and its box, if it ends in six numbers.
+fn split_box(line: &str) -> Result<(&str, Frame), String> {
+    let mut rest = line.trim_end();
+    let mut v = [0f32; 6];
+    for i in (0..6).rev() {
+        let (head, last) = rest.rsplit_once(char::is_whitespace).unwrap_or(("", rest));
+        match last.parse::<f32>() {
+            Ok(x) => v[i] = x,
+            Err(_) if i == 5 => return Ok((line, Frame::Subject)),
+            Err(_) => return Err("a box takes six numbers: min x y z, max x y z".into()),
+        }
+        rest = head.trim_end();
+    }
+    let (lo, hi) = (Vec3::new(v[0], v[1], v[2]), Vec3::new(v[3], v[4], v[5]));
+    if rest.is_empty() {
+        return Err("nothing to frame".into());
+    }
+    if !lo.is_finite() || !hi.is_finite() || lo.cmpgt(hi).any() {
+        return Err("a box's min must be finite and no greater than its max".into());
+    }
+    Ok((rest, Frame::Box(lo, hi)))
+}
+
+/// What a list's input names.
+fn what_of(input: &str) -> Result<What, String> {
+    if let Some(row) = input.strip_prefix("appearance:") {
+        let row = row.parse().map_err(|_| format!("{input}: appearance:ROW takes a row number"))?;
+        return Ok(What::Creature(CreatureLook::new(row)));
+    }
+    let blueprint = |ext: &str| ["utc", "uti", "utp", "utd"].contains(&ext);
+    let ext = Path::new(input).extension().map(|e| e.to_string_lossy().to_ascii_lowercase());
+    if Path::new(input).is_file() {
+        return Ok(match ext {
+            Some(e) if blueprint(&e) => What::Blueprint(input.into()),
+            _ => What::File(input.into()),
+        });
+    }
+    match ext.as_deref() {
+        None => Ok(What::Model(input.to_ascii_lowercase())),
+        Some("mdl") => Ok(What::Model(input[..input.len() - 4].to_ascii_lowercase())),
+        Some(e) if blueprint(e) => Ok(What::Blueprint(input.to_ascii_lowercase())),
+        Some(_) => Err(format!("{input}: a model, a blueprint, a file or appearance:ROW")),
+    }
+}
+
+/// A name made safe for `images/ID.png`.
+fn safe_id(name: &str) -> String {
+    let id: String = name
+        .to_ascii_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .collect();
+    if id.is_empty() { "item".into() } else { id }
+}
+
+/// A camera as the manifest records it.
+fn camera_json(c: &OrbitCamera) -> Value {
+    json!({
+        "target": [c.target.x, c.target.y, c.target.z],
+        "distance": c.distance,
+        "yaw": c.yaw,
+        "pitch": c.pitch,
+        "fov_y": c.fov_y,
+        "front": c.front,
+    })
+}
+
+/// A camera from the manifest; `None` unless whole and finite.
+fn camera_of(v: &Value) -> Option<OrbitCamera> {
+    let f = |k: &str| v[k].as_f64().map(|x| x as f32).filter(|x| x.is_finite());
+    let t = v["target"].as_array().filter(|a| a.len() == 3)?;
+    let g = |i: usize| t[i].as_f64().map(|x| x as f32).filter(|x| x.is_finite());
+    let cam = OrbitCamera {
+        target: Vec3::new(g(0)?, g(1)?, g(2)?),
+        distance: f("distance")?,
+        yaw: f("yaw")?,
+        pitch: f("pitch")?,
+        fov_y: f("fov_y")?,
+        front: f("front")?,
+    };
+    (cam.distance > 0.0 && cam.fov_y > 0.0).then_some(cam)
+}
+
+/// The stage, stepped to the shot's time and drawn from the item's
+/// camera, and that camera.
+pub(crate) fn picture(
+    stage: &mut Stage,
+    viewport: &mut Viewport,
+    lib: &Library,
+    shot: &Shot,
+    frame: &Frame,
+) -> (Rgba, OrbitCamera) {
+    stage.casters = shot.casters;
+    stage.settle(lib, shot.time, shot.fps);
+    let cam = match *frame {
+        Frame::Subject => shot.camera(stage),
+        Frame::Box(lo, hi) => {
+            let corners: Vec<Vec3> = (0..8)
+                .map(|i| Vec3::select(glam::BVec3::new(i & 1 != 0, i & 2 != 0, i & 4 != 0), hi, lo))
+                .collect();
+            shot.camera_on(stage.front, &corners)
+        }
+        Frame::Camera(c) => c,
+    };
+    (headless::picture(stage, viewport, lib, shot, &cam), cam)
+}
+
 /// One picture's record.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {
@@ -349,6 +568,8 @@ pub struct Entry {
     pub hash: String,
     /// What the model holds.
     pub info: Value,
+    /// Where the picture was taken from.
+    pub camera: Option<OrbitCamera>,
     pub error: Option<String>,
     /// Rendered this run (not kept from the last).
     pub rendered: bool,
@@ -389,6 +610,7 @@ pub fn input_hash(lib: &Library, item: &Item, shot: &Shot, drawn: &Drawn) -> Str
     h.add(PICTURES.as_bytes());
     h.add(format!("{shot:?}").as_bytes());
     h.add(format!("{:?}", item.what).as_bytes());
+    h.add(format!("{:?}", item.frame).as_bytes());
     let mut beside = None;
     let mut models = Vec::new();
     let mut textures = Vec::new();
@@ -404,17 +626,29 @@ pub fn input_hash(lib: &Library, item: &Item, shot: &Shot, drawn: &Drawn) -> Str
             }
             Err(e) => h.add(e.to_string().as_bytes()),
         },
-        What::Creature(look) => match subject::creature_preview(lib, look) {
-            Ok(p) => {
-                h.add(format!("{p:?}").as_bytes());
-                for part in std::iter::once(&p.base).chain(&p.parts) {
-                    models.push(part.model.clone());
-                    textures.extend(part.textures.values().cloned());
-                    textures.extend(part.env_map.clone());
+        What::Creature(look) => {
+            let p = subject::creature_preview(lib, look);
+            parts(&mut h, p, &mut models, &mut textures);
+        }
+        What::Blueprint(input) => {
+            let path = Path::new(input);
+            let name = path.file_name().map_or(input.clone(), |n| n.to_string_lossy().into());
+            let key = ResKey::from_filename(&name);
+            let data = if path.is_file() {
+                beside = path.parent().map(files_in);
+                std::fs::read(path).ok()
+            } else {
+                key.and_then(|k| Some(lib.get(&k)?.into_owned()))
+            };
+            match (key, data) {
+                (Some(k), Some(d)) => {
+                    h.add(&d);
+                    let p = subject::blueprint_preview(lib, k.restype, &name, &d);
+                    parts(&mut h, p, &mut models, &mut textures);
                 }
+                _ => h.add(b"not found"),
             }
-            Err(e) => h.add(e.to_string().as_bytes()),
-        },
+        }
     }
     let mut seen = std::collections::HashSet::new();
     while let Some(name) = models.pop() {
@@ -439,6 +673,26 @@ pub fn input_hash(lib: &Library, item: &Item, shot: &Shot, drawn: &Drawn) -> Str
         }
     }
     format!("{:016x}", h.0)
+}
+
+/// A preview's parts: as composed, and each part's model and textures.
+fn parts(
+    h: &mut Fnv,
+    preview: Result<mg_preview::Preview, mgv_stage::StageError>,
+    models: &mut Vec<String>,
+    textures: &mut Vec<String>,
+) {
+    match preview {
+        Ok(p) => {
+            h.add(format!("{p:?}").as_bytes());
+            for part in std::iter::once(&p.base).chain(&p.parts) {
+                models.push(part.model.clone());
+                textures.extend(part.textures.values().cloned());
+                textures.extend(part.env_map.clone());
+            }
+        }
+        Err(e) => h.add(e.to_string().as_bytes()),
+    }
 }
 
 /// A model's supermodel and the textures its meshes name.
@@ -499,8 +753,9 @@ fn info(stage: &Stage) -> Value {
     })
 }
 
-/// The last run's entries by id, from its manifest.
-fn previous(out: &Path) -> BTreeMap<String, (String, Value)> {
+/// The last run's entries by id, from its manifest: their keys, facts and
+/// cameras (an entry without one is drawn again).
+fn previous(out: &Path) -> BTreeMap<String, (String, Value, OrbitCamera)> {
     let Ok(text) = std::fs::read_to_string(out.join("manifest.json")) else {
         return BTreeMap::new();
     };
@@ -513,7 +768,7 @@ fn previous(out: &Path) -> BTreeMap<String, (String, Value)> {
         .filter_map(|e| {
             Some((
                 e["id"].as_str()?.to_string(),
-                (e["hash"].as_str()?.to_string(), e["info"].clone()),
+                (e["hash"].as_str()?.to_string(), e["info"].clone(), camera_of(&e["camera"])?),
             ))
         })
         .collect()
@@ -541,34 +796,28 @@ pub fn run(
         let hash = input_hash(lib, item, &opts.shot, &drawn);
         let file = format!("images/{}.png", item.id);
         let path = opts.out.join(&file);
-        if let Some((_, info)) = before.get(&item.id).filter(|(h, _)| *h == hash)
+        if let Some((_, info, camera)) = before.get(&item.id).filter(|(h, ..)| *h == hash)
             && path.is_file()
         {
+            let kept = Entry {
+                item: item.clone(),
+                image: Some(file.clone()),
+                hash: hash.clone(),
+                info: info.clone(),
+                camera: Some(*camera),
+                error: None,
+                rendered: false,
+            };
             if !opts.verify {
-                entries.push(Entry {
-                    item: item.clone(),
-                    image: Some(file),
-                    hash,
-                    info: info.clone(),
-                    error: None,
-                    rendered: false,
-                });
+                entries.push(kept);
                 continue;
             }
             // Drawn again: the same bytes, or the key missed an input (the
             // new picture replaces the old below).
             if let Ok(()) = show(&mut stage, lib, item) {
-                let png =
-                    render::png_bytes(&headless::still(&mut stage, &mut viewport, lib, &opts.shot));
-                if std::fs::read(&path).is_ok_and(|old| old == png) {
-                    entries.push(Entry {
-                        item: item.clone(),
-                        image: Some(file),
-                        hash,
-                        info: info.clone(),
-                        error: None,
-                        rendered: false,
-                    });
+                let (img, _) = picture(&mut stage, &mut viewport, lib, &opts.shot, &item.frame);
+                if std::fs::read(&path).is_ok_and(|old| old == render::png_bytes(&img)) {
+                    entries.push(kept);
                     continue;
                 }
             }
@@ -577,7 +826,7 @@ pub fn run(
         let shown = show(&mut stage, lib, item);
         let entry = match shown {
             Ok(_) => {
-                let img = headless::still(&mut stage, &mut viewport, lib, &opts.shot);
+                let (img, cam) = picture(&mut stage, &mut viewport, lib, &opts.shot, &item.frame);
                 let path = opts.out.join(&file);
                 mgv_stage::render::save_png(&img, &path).map_err(|e| io(&path, e))?;
                 Entry {
@@ -585,6 +834,7 @@ pub fn run(
                     image: Some(file),
                     hash,
                     info: info(&stage),
+                    camera: Some(cam),
                     error: None,
                     rendered: true,
                 }
@@ -594,6 +844,7 @@ pub fn run(
                 image: None,
                 hash,
                 info: Value::Null,
+                camera: None,
                 error: Some(e),
                 rendered: true,
             },
@@ -628,6 +879,10 @@ pub(crate) fn show(stage: &mut Stage, lib: &mut Library, item: &Item) -> Result<
             .map_err(|e| e.to_string())
             .and_then(|o| subject::show(stage, lib, &o).map_err(|e| e.to_string())),
         What::Creature(look) => subject::show_creature(stage, lib, look).map_err(|e| e.to_string()),
+        What::Blueprint(input) => lib
+            .open_input(input)
+            .map_err(|e| e.to_string())
+            .and_then(|o| subject::show(stage, lib, &o).map_err(|e| e.to_string())),
     }
     .map(|_| ())
 }
@@ -646,8 +901,14 @@ pub fn write_index(
                 "id": e.item.id,
                 "label": e.item.label,
                 "group": e.item.group,
+                "input": e.item.what.input(),
+                "box": match e.item.frame {
+                    Frame::Box(lo, hi) => json!([lo.to_array(), hi.to_array()]),
+                    _ => Value::Null,
+                },
                 "image": e.image,
                 "hash": e.hash,
+                "camera": e.camera.as_ref().map(camera_json),
                 "info": e.info,
                 "error": e.error,
             })
@@ -730,6 +991,7 @@ mod tests {
             label: "a".into(),
             group: None,
             what: What::File(dir.join("a.mdl")),
+            frame: Frame::Subject,
         };
         let key = |lib: &Library, item: &Item| input_hash(lib, item, &shot, &drawn);
         let first = key(&lib, &file);
@@ -747,8 +1009,13 @@ mod tests {
         // A model by name: the same, through the library's layers.
         write("tex3.tga", "new");
         lib.add_folder(&dir);
-        let named =
-            Item { id: "a".into(), label: "a".into(), group: None, what: What::Model("a".into()) };
+        let named = Item {
+            id: "a".into(),
+            label: "a".into(),
+            group: None,
+            what: What::Model("a".into()),
+            frame: Frame::Subject,
+        };
         let before = key(&lib, &named);
         write("tex3.tga", "changed");
         lib.changed();
@@ -759,6 +1026,93 @@ mod tests {
             "what draws it"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn list(text: &str) -> Result<Vec<Item>, GalleryError> {
+        let dir = std::env::temp_dir().join(format!("mgv-gallery-list-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(format!("{:x}.txt", Fnv::new().0 ^ text.len() as u64));
+        std::fs::write(&path, text).unwrap();
+        let items = list_items(&path);
+        let _ = std::fs::remove_file(&path);
+        items
+    }
+
+    /// A list's lines: inputs, boxes, ids made safe and unique; bad lines
+    /// named, never a panic.
+    #[test]
+    fn lists_are_read_line_by_line() {
+        let items = list(
+            "# a sweep\n\nplc_a01\nnw_chicken.UTC -1 -1 0 1 1 2\nappearance:6\n\
+             dir/with space/plc_a01.mdl\nPLC_A01  0 0 0  1 1 1\n",
+        )
+        .unwrap();
+        let ids: Vec<&str> = items.iter().map(|i| i.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            [
+                "plc_a01",
+                "nw_chicken_utc",
+                "appearance_6",
+                "dir_with_space_plc_a01_mdl",
+                "plc_a01_2"
+            ]
+        );
+        assert_eq!(items[0].what, What::Model("plc_a01".into()));
+        assert_eq!(items[0].frame, Frame::Subject);
+        assert_eq!(items[1].what, What::Blueprint("nw_chicken.utc".into()));
+        assert_eq!(
+            items[1].frame,
+            Frame::Box(Vec3::new(-1.0, -1.0, 0.0), Vec3::new(1.0, 1.0, 2.0))
+        );
+        assert_eq!(items[2].what, What::Creature(CreatureLook::new(6)));
+        assert_eq!(items[3].what, What::Model("dir/with space/plc_a01".into()));
+        assert_eq!(items[4].frame, Frame::Box(Vec3::ZERO, Vec3::ONE));
+        for bad in [
+            "plc_a01 1 2 3 4 5\n",
+            "plc_a01 0 0 0 1 1 NaN\n",
+            "plc_a01 1 0 0 0 1 1\n",
+            "0 0 0 1 1 1\n",
+            "appearance:six\n",
+            "plc_a01.tga\n",
+        ] {
+            let e = list(bad).unwrap_err().to_string();
+            assert!(e.contains(":1: "), "{bad:?}: {e}");
+        }
+    }
+
+    /// A camera goes into the manifest and comes back the same; a broken
+    /// one is none.
+    #[test]
+    fn cameras_round_trip_through_the_manifest() {
+        let cam = OrbitCamera {
+            target: Vec3::new(0.1, -2.5, 1.0 / 3.0),
+            distance: 7.25,
+            ..Default::default()
+        };
+        let text = serde_json::to_string(&camera_json(&cam)).unwrap();
+        assert_eq!(camera_of(&serde_json::from_str(&text).unwrap()), Some(cam));
+        assert_eq!(camera_of(&json!({ "target": [0, 0], "distance": 1 })), None);
+        assert_eq!(camera_of(&Value::Null), None);
+    }
+
+    /// The frame is part of the key.
+    #[test]
+    fn the_frame_is_in_the_key() {
+        let lib = Library::open(None).unwrap();
+        let (shot, drawn) = (Shot::default(), Drawn::new("test"));
+        let mut item = Item {
+            id: "x".into(),
+            label: "x".into(),
+            group: None,
+            what: What::Model("x".into()),
+            frame: Frame::Subject,
+        };
+        let subject = input_hash(&lib, &item, &shot, &drawn);
+        item.frame = Frame::Box(Vec3::ZERO, Vec3::ONE);
+        let boxed = input_hash(&lib, &item, &shot, &drawn);
+        item.frame = Frame::Box(Vec3::ZERO, Vec3::splat(2.0));
+        assert!(subject != boxed && boxed != input_hash(&lib, &item, &shot, &drawn));
     }
 
     #[test]

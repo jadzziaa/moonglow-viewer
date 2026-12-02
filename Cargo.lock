@@ -2737,6 +2737,7 @@ dependencies = [
  "mg-core",
  "mg-image",
  "mg-mdl",
+ "mg-preview",
  "mg-render",
  "mg-resman",
  "mg-testkit",

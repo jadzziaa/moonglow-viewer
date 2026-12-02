@@ -5,7 +5,7 @@ use ab_glyph::{Font, FontRef, PxScale, ScaleFont};
 use mg_image::Rgba;
 use mg_render::Gpu;
 use mgv_library::Library;
-use mgv_stage::headless::{self, Shot};
+use mgv_stage::headless::Shot;
 use mgv_stage::{Stage, Viewport};
 
 use crate::Item;
@@ -155,7 +155,8 @@ pub fn render(
         let shown = crate::show(&mut stage, lib, item);
         let second = match &shown {
             Ok(()) => {
-                let tile = headless::still(&mut stage, &mut viewport, lib, &opts.shot);
+                let tile =
+                    crate::picture(&mut stage, &mut viewport, lib, &opts.shot, &item.frame).0;
                 blit(&mut image, &tile, x0, y0);
                 (dimensions(&stage).unwrap_or_default(), DIM)
             }

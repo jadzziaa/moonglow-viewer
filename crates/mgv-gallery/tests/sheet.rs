@@ -7,7 +7,13 @@ use mgv_library::Library;
 use mgv_stage::headless::Shot;
 
 fn item(name: &str) -> Item {
-    Item { id: name.into(), label: name.into(), group: None, what: What::Model(name.into()) }
+    Item {
+        id: name.into(),
+        label: name.into(),
+        group: None,
+        frame: Default::default(),
+        what: What::Model(name.into()),
+    }
 }
 
 /// A tile per item with a strip under it; what cannot be shown keeps its

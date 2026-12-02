@@ -153,19 +153,7 @@ fn show_kind(stage: &mut Stage, lib: &Library, opened: &Opened) -> Result<Shown,
             let key = opened
                 .key
                 .ok_or_else(|| StageError::NotShown("a blueprint without a type".into()))?;
-            let gff = Gff::read(&opened.data)
-                .map_err(|e| StageError::Unreadable(format!("{}: {e}", opened.name())))?;
-            let game = lib.game();
-            let items =
-                |r: ResRef| lib.get(&ResKey::new(r, ResType::UTI)).and_then(|d| Gff::read(&d).ok());
-            let preview = match key.restype {
-                ResType::UTC => mg_preview::creature(game, &gff.root, &items),
-                ResType::UTI => mg_preview::item(game, &gff.root),
-                ResType::UTP => mg_preview::placeable(game, &gff.root),
-                ResType::UTD => mg_preview::door(game, &gff.root),
-                t => return Err(StageError::NotShown(format!("{t:?} blueprints"))),
-            }
-            .map_err(|e| StageError::Unreadable(format!("{}: {e}", opened.name())))?;
+            let preview = blueprint_preview(lib, key.restype, &opened.name(), &opened.data)?;
             let added = stage.add_preview(lib, &preview, Mat4::IDENTITY)?;
             if preview.idle.is_none() {
                 play_default(stage, added.base);
@@ -194,6 +182,27 @@ fn show_kind(stage: &mut Stage, lib: &Library, opened: &Opened) -> Result<Shown,
         }
         k => Err(StageError::NotShown(format!("{k:?}"))),
     }
+}
+
+/// What a blueprint (UTC, UTI, UTP or UTD; `name` for errors) looks
+/// like: the toolset's preview of it.
+pub fn blueprint_preview(
+    lib: &Library,
+    restype: ResType,
+    name: &str,
+    data: &[u8],
+) -> Result<mg_preview::Preview, StageError> {
+    let gff = Gff::read(data).map_err(|e| StageError::Unreadable(format!("{name}: {e}")))?;
+    let game = lib.game();
+    let items = |r: ResRef| lib.get(&ResKey::new(r, ResType::UTI)).and_then(|d| Gff::read(&d).ok());
+    match restype {
+        ResType::UTC => mg_preview::creature(game, &gff.root, &items),
+        ResType::UTI => mg_preview::item(game, &gff.root),
+        ResType::UTP => mg_preview::placeable(game, &gff.root),
+        ResType::UTD => mg_preview::door(game, &gff.root),
+        t => return Err(StageError::NotShown(format!("{t:?} blueprints"))),
+    }
+    .map_err(|e| StageError::Unreadable(format!("{name}: {e}")))
 }
 
 /// A creature by `appearance.2da` row, without a blueprint (the toolset's

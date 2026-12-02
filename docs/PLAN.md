@@ -1557,3 +1557,42 @@ folder layer, the drawn key; a texture it does not name changes nothing),
 in a folder) and `verifying_the_cache_finds_a_changed_picture` (GPU: kept
 pictures drawn again are equal; one replaced on disk is named and redrawn).
 `the_game_build_is_read_from_bin` reads the build file.
+
+
+### 10.14 The gallery as the batch path (2026-12-02)
+
+The owner's ruling "mgv batch: gallery": sweeps run as galleries, one
+library and one GPU device for the whole run, not as a new command.
+
+- **`list:FILE`**, a source of items a line: what `mgv render` takes
+  (a model's name, a blueprint's `name.utc`, `.uti`, `.utp` or
+  `.utd`, a file, `appearance:ROW`), then optionally a box (six
+  numbers, meters) to frame it on. Ids are the inputs' names made safe for
+  a file name, unique in order. A bad line is an error naming its line; a
+  line naming nothing becomes an item that reports why.
+- **Blueprints are gallery items** (`What::Blueprint`): shown as
+  `mgv render` shows them, keyed like creatures on the toolset's
+  `Preview` (`subject::blueprint_preview`, shared with the stage) and
+  every part's model and textures.
+- **A fixed box per item** (`Frame::Box`): the camera fits the box's
+  corners from the shot's angle and the subject's front, so what is drawn
+  does not move it. A placeable's front comes from its animations, so a
+  box alone can still turn with the model; a sweep runs from recorded
+  cameras (next).
+- **The camera in the manifest**: every item records its `input` and
+  `camera` (target, distance, yaw, pitch, field of view, front), and a
+  boxed item its `box`. A manifest given as the list
+  (`list:before/manifest.json`) draws each item from its recorded camera
+  (`Frame::Camera`) verbatim: two builds, two load orders, picture for
+  picture. Entries kept by an incremental run keep their camera; one
+  from a manifest without cameras is drawn again.
+- Contact sheets take the same frames.
+
+Not done, not asked: per-item shot settings (time, animation, size).
+
+Tests: `lists_are_read_line_by_line`, `cameras_round_trip_through_the_manifest`,
+`the_frame_is_in_the_key` (unit); `a_blueprint_s_key_follows_its_parts`
+(corpus); `a_gallery_from_a_manifest_keeps_its_cameras` (GPU: a list of a
+boxed placeable, a blueprint and an appearance row; drawn again from its
+manifest, the same cameras and bytes; another model under the placeable's
+name drawn from the same camera; every kept picture verifies).

@@ -15,6 +15,7 @@ mg-2da.workspace = true
 mg-core.workspace = true
 mg-image.workspace = true
 mg-mdl.workspace = true
+mg-preview.workspace = true
 mg-render.workspace = true
 mg-resman.workspace = true
 mgv-library.workspace = true

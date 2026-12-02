@@ -103,7 +103,10 @@ enum Cmd {
         /// What to show: a name pattern (`plc_*`), a 2DA (`placeables`,
         /// `appearance`, `visualeffects`, `doors`), a hak, module or ERF,
         /// or a folder (prefixes `pattern:`, `2da:`, `hak:`, `folder:`
-        /// make it explicit).
+        /// make it explicit); `list:FILE`: a line each (a model, a
+        /// blueprint such as `nw_chicken.utc`, a file or `appearance:ROW`,
+        /// then optionally a box to frame it on: min x y z max x y z), or
+        /// an earlier gallery's manifest.json, drawn from its cameras.
         source: String,
         /// The folder to write.
         #[arg(short, long)]
@@ -549,6 +552,7 @@ fn run(cli: Cli) -> Result<()> {
                         label: stem,
                         group: None,
                         what: mgv_gallery::What::File(path.to_path_buf()),
+                        frame: mgv_gallery::Frame::Subject,
                     });
                     continue;
                 }

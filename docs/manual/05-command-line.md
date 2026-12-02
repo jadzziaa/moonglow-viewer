@@ -77,8 +77,15 @@ mgv lint mymodel.mdl --notes
   the model, not in flight.
 - **Galleries** (`gallery`): a name pattern (`plc_*`), a 2DA
   (`placeables`, `appearance`, `visualeffects`, `doors`), a hak, module or
-  ERF, or a folder. Writes `images/`, `index.html` (a page to browse and
-  search them) and `manifest.json` (each item's model, classification,
+  ERF, a folder, or a list (`list:FILE`). A list names an item a line, as
+  `mgv render` takes it (a model, a blueprint such as `nw_chicken.utc`, a
+  file, `appearance:ROW`), optionally followed by a box to frame it on
+  (six numbers, meters: `plc_a01 -1 -1 0 1 1 2`): the same box, the same
+  camera whatever is drawn. A list can also be an earlier gallery's
+  `manifest.json`: its items are drawn again from that gallery's cameras,
+  so two builds or two load orders compare picture for picture. Writes
+  `images/`, `index.html` (a page to browse and search them) and
+  `manifest.json` (each item's input, camera, model, classification,
   nodes, faces, animations and bounds). Running it again redraws only what
   changed: the model and its supermodels and textures (a file's, those
   beside it first; a creature's, every part's), the picture's settings,
