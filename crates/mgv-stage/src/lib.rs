@@ -629,6 +629,7 @@ impl Stage {
             light_shadows_by_day: false,
             outlines: Vec::new(),
             line_shapes: Vec::new(),
+            fills: Vec::new(),
         }
     }
 
