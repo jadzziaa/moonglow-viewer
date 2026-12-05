@@ -1049,7 +1049,7 @@ fn textures(lib: &Library, m: &Model) -> (BTreeSet<String>, Vec<String>) {
     }
     const TEXTURE: [ResType; 5] =
         [ResType::MTR, ResType::DDS, ResType::TGA, ResType::PLT, ResType::TXI];
-    let missing: Vec<String> = g
+    let missing: BTreeSet<String> = g
         .missing()
         .iter()
         .filter(|n| !n.ends_with(".mdl"))
@@ -1057,7 +1057,8 @@ fn textures(lib: &Library, m: &Model) -> (BTreeSet<String>, Vec<String>) {
         .collect();
     let found = g.files().iter().filter(|f| TEXTURE.contains(&f.key.restype));
     let textures = found.map(|f| f.key.resref.to_string().to_ascii_lowercase());
-    (textures.chain(missing.iter().cloned()).collect(), missing)
+    let missing_sorted = missing.iter().cloned().collect();
+    (textures.chain(missing).collect(), missing_sorted)
 }
 
 #[cfg(test)]
@@ -1072,6 +1073,8 @@ mod tests {
     const DOOR: &str = "newmodel door\nsetsupermodel door NULL\nclassification door\n\
         beginmodelgeom door\nnode dummy door\n  parent NULL\nendnode\n\
         node trimesh slab\n  parent door\n  bitmap StandardMaterial\n  verts 3\n\
+          0 0 0\n    1 0 0\n    0 0 1\n  faces 1\n    0 1 2 1 0 0 0 0\nendnode\n\
+        node trimesh hinge\n  parent door\n  bitmap scr_zgone\n  verts 3\n\
           0 0 0\n    1 0 0\n    0 0 1\n  faces 1\n    0 1 2 1 0 0 0 0\nendnode\n\
         node trimesh frame\n  parent door\n  bitmap scr_gone\n  verts 3\n\
           0 0 0\n    1 0 0\n    0 0 1\n  faces 1\n    0 1 2 1 0 0 0 0\nendnode\n\
@@ -1108,29 +1111,38 @@ mod tests {
         let opened = lib.open_input(path.to_str().unwrap()).unwrap();
         let model = mg_mdl::Model::read(&opened.data).unwrap();
         let (names, missing) = textures(&lib, &model);
-        assert_eq!(names.into_iter().collect::<Vec<_>>(), ["scr_gone", "scr_puff", "scr_rock"]);
-        assert_eq!(missing, ["scr_gone"]);
+        let names: Vec<String> = names.into_iter().collect();
+        assert_eq!(names, ["scr_gone", "scr_puff", "scr_rock", "scr_zgone"]);
+        assert_eq!(missing, ["scr_gone", "scr_zgone"], "sorted, not in the order met");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// The stock door `dwc_gen_02` lists what the toolset's Appearance
     /// Gallery and `mg model-files` list for it: `plc_rck` from its
-    /// emitter's chunk model, no `standardmaterial`.
+    /// emitter's chunk model, no `standardmaterial`. Other stock models
+    /// (a placeable, a tile with a TXI's texture, a PLT body part, a
+    /// creature with its supermodel) list the same as the toolset too.
     #[test]
     fn info_lists_the_toolset_s_textures() {
         let root = mg_testkit::corpus!();
         let install = mg_resman::GameInstall::new(root, None, "en");
         let lib = mgv_library::Library::open(Some(install)).unwrap();
-        let model = lib.model("dwc_gen_02").expect("a base-game door");
-        let (names, missing) = textures(&lib, &model);
-        let preview = mg_preview::Preview::model("dwc_gen_02");
-        let walk = mg_preview::files::textures(lib.game(), &preview).textures;
-        let walked: std::collections::BTreeSet<String> =
-            walk.iter().map(|t| t.name.clone()).collect();
-        let walk_missing: Vec<&String> =
-            walk.iter().filter(|t| t.missing).map(|t| &t.name).collect();
-        assert_eq!(names, walked);
-        assert_eq!(missing.iter().collect::<Vec<_>>(), walk_missing);
+        let listed = |name: &str| {
+            let model = lib.model(name).expect("a base-game model");
+            let (names, missing) = textures(&lib, &model);
+            let preview = mg_preview::Preview::model(name);
+            let walk = mg_preview::files::textures(lib.game(), &preview).textures;
+            let walked: std::collections::BTreeSet<String> =
+                walk.iter().map(|t| t.name.clone()).collect();
+            let walk_missing: Vec<String> =
+                walk.iter().filter(|t| t.missing).map(|t| t.name.clone()).collect();
+            assert_eq!((&names, &missing), (&walked, &walk_missing), "{name}");
+            (names, missing)
+        };
+        for name in ["plc_a01", "tdm01_a01_01", "pmh0_chest001", "c_drggreen"] {
+            assert!(!listed(name).0.is_empty(), "{name}");
+        }
+        let (names, missing) = listed("dwc_gen_02");
         assert!(names.contains("plc_rck"), "{names:?}");
         assert!(!names.contains(mg_preview::files::DEFAULT_MATERIAL), "{names:?}");
         assert_eq!(missing, ["fxpa_cloud02"]);

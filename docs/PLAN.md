@@ -1658,6 +1658,16 @@ with the toolset's walk, `mg_preview::files::Gatherer`, the walk of
   `mgv info` opened (its own textures, chunk models and supermodel), not
   from its name in the load order: a file opened from disk need not be
   found under its name (a name longer than 16 characters).
+- **Asked of the toolset.** `Gatherer` walks a model only by its name in
+  the load order (`add_model`) and keeps the names it gathered to itself
+  (`files::textures` reads them; only the files and the missing names are
+  public). The viewer therefore copies the walk's match over a model's
+  nodes (mesh textures and material, emitter texture and chunk, flare
+  textures, supermodel) and reads the names back from the gathered files
+  of texture types (MTR, DDS, TGA, PLT, TXI) and the missing names. Asked:
+  a public way to walk a model already read (`Gatherer::add_read_model`,
+  say) and to read the gathered texture names, so the copy goes when the
+  walk gains a source.
 - **The JSON keeps its fields and shapes.** `textures` (names, sorted)
   and `missing_textures` change in value: names are as the game reads
   them, lower case and cut to 16 characters; a texture is missing when
@@ -1668,7 +1678,8 @@ with the toolset's walk, `mg_preview::files::Gatherer`, the walk of
 
 Tests: `info_s_textures_follow_chunks_and_skip_the_default_material`
 (authored models: an emitter's chunk with its own texture, a
-`StandardMaterial` bitmap, a texture found nowhere, the file named past
-16 characters) and `info_lists_the_toolset_s_textures` (the game's
-`dwc_gen_02`: the same list as `files::textures`, `plc_rck` in,
-`standardmaterial` out, `fxpa_cloud02` missing).
+`StandardMaterial` bitmap, two textures found nowhere, listed sorted,
+the file named past 16 characters) and `info_lists_the_toolset_s_textures`
+(the game's `dwc_gen_02`, `plc_a01`, `tdm01_a01_01`, `pmh0_chest001` and
+`c_drggreen`: the same lists as `files::textures`; for the door `plc_rck`
+in, `standardmaterial` out, `fxpa_cloud02` missing).
