@@ -1019,46 +1019,11 @@ fn info(lib: &Library, name: &str, m: &Model, data: &[u8]) -> serde_json::Value 
 /// textures come its supermodels', its emitters' chunk models', and those
 /// its materials and TXI files name; never `standardmaterial`.
 fn textures(lib: &Library, m: &Model) -> (BTreeSet<String>, Vec<String>) {
-    use mg_core::ResType;
     let mut g = mg_preview::files::Gatherer::new(lib.resman());
-    for n in &m.nodes {
-        match &n.kind {
-            NodeKind::Mesh(mesh) => {
-                for t in mesh.textures.iter().flatten().chain(&mesh.material) {
-                    g.add_texture(t);
-                }
-            }
-            NodeKind::Emitter(e) => {
-                if let Some(t) = &e.texture {
-                    g.add_texture(t);
-                }
-                if let Some(chunk) = &e.chunk {
-                    g.add_model(chunk);
-                }
-            }
-            NodeKind::Light(l) => {
-                for t in &l.flare_textures {
-                    g.add_texture(t);
-                }
-            }
-            _ => {}
-        }
-    }
-    if let Some(sup) = m.supermodel.as_deref().filter(|s| !s.eq_ignore_ascii_case("null")) {
-        g.add_model(sup);
-    }
-    const TEXTURE: [ResType; 5] =
-        [ResType::MTR, ResType::DDS, ResType::TGA, ResType::PLT, ResType::TXI];
-    let missing: BTreeSet<String> = g
-        .missing()
-        .iter()
-        .filter(|n| !n.ends_with(".mdl"))
-        .map(|n| n.to_ascii_lowercase())
-        .collect();
-    let found = g.files().iter().filter(|f| TEXTURE.contains(&f.key.restype));
-    let textures = found.map(|f| f.key.resref.to_string().to_ascii_lowercase());
-    let missing_sorted = missing.iter().cloned().collect();
-    (textures.chain(missing).collect(), missing_sorted)
+    g.add_read_model(m);
+    let names = g.texture_names();
+    let missing = names.iter().filter(|(_, missing)| *missing).map(|(n, _)| n.clone()).collect();
+    (names.into_iter().map(|(n, _)| n).collect(), missing)
 }
 
 #[cfg(test)]

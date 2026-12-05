@@ -1,6 +1,7 @@
 # Update log
 
 ## 2026-12-05
+* **Update**: [The plan](PLAN.md) §10.16: `mgv info` takes its textures from the toolset's `Gatherer::add_read_model` and `texture_names` (toolset branch `br70-walk-api`), in place of its copy of the walk's node match; the toolset pin moves to that commit, 5b1b287a, by path, to be replaced by the tag that carries it. The output is the same (the parity test over five stock models passes).
 * **Update**: [The plan](PLAN.md) §10.16 and [the command line](manual/05-command-line.md): `mgv info` lists textures with the toolset's walk (`mg_preview::files`), as `mg model-files` and the Appearance Gallery list them: supermodels, emitters' chunk models and what materials and TXI files name come with a model, and `standardmaterial` is never listed. The toolset is pinned by path to its unreleased commit b450ef64, to be replaced by the tag that carries it.
 
 ## 2026-12-02

@@ -1640,10 +1640,11 @@ with the toolset's walk, `mg_preview::files::Gatherer`, the walk of
 `mg model-files` and of the toolset's Appearance Gallery (its
 `files::textures`), so the three list the same textures for a model.
 
-- **The pin.** The walk is on the toolset's branch
-  `br67-gallery-textures`, not yet released: every toolset crate and
+- **The pin.** The walk is in toolset develop (from
+  `br67-gallery-textures`) and the API below on its branch `br70-walk-api`,
+  not yet released: every toolset crate and
   egui_dock are pinned by path to the local repository at
-  `b450ef6468e5501b5ac5b097cd1258cf1e64479f`
+  `5b1b287a3d7f9719984fd74865e06d20679f1c91`
   (`git = "file:///home/august/Projects/moonglow-toolset"`), as at
   §10.12. This pin is to be replaced by the toolset tag that carries the
   commit (5.17.x or later). From v5.7.0 the viewer needed one change:
@@ -1658,16 +1659,14 @@ with the toolset's walk, `mg_preview::files::Gatherer`, the walk of
   `mgv info` opened (its own textures, chunk models and supermodel), not
   from its name in the load order: a file opened from disk need not be
   found under its name (a name longer than 16 characters).
-- **Asked of the toolset.** `Gatherer` walks a model only by its name in
-  the load order (`add_model`) and keeps the names it gathered to itself
-  (`files::textures` reads them; only the files and the missing names are
-  public). The viewer therefore copies the walk's match over a model's
-  nodes (mesh textures and material, emitter texture and chunk, flare
-  textures, supermodel) and reads the names back from the gathered files
-  of texture types (MTR, DDS, TGA, PLT, TXI) and the missing names. Asked:
-  a public way to walk a model already read (`Gatherer::add_read_model`,
-  say) and to read the gathered texture names, so the copy goes when the
-  walk gains a source.
+- **The toolset's API.** The viewer had copied the walk's match over a
+  model's nodes, since `Gatherer` walked a model only by its name. The
+  toolset now has `Gatherer::add_read_model(&Model)` (a model already
+  read, walked as `add_model` walks one by its name, without its own
+  file) and `Gatherer::texture_names()` (every texture named, found or
+  not, lower case, with whether it is missing): `mgv info` calls them,
+  and the copy is gone, so it follows the walk when the walk gains a
+  source (the owner's ruling "walk API: separate branch after merge").
 - **The JSON keeps its fields and shapes.** `textures` (names, sorted)
   and `missing_textures` change in value: names are as the game reads
   them, lower case and cut to 16 characters; a texture is missing when

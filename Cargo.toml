@@ -19,21 +19,21 @@ mgv-ui = { path = "crates/mgv-ui" }
 
 # Moonglow Toolset crates, pinned by Cargo.lock: move the pin with
 # `cargo update -p mg-core` (all of them move together).
-mg-2da = { git = "file:///home/august/Projects/moonglow-toolset", rev = "b450ef6468e5501b5ac5b097cd1258cf1e64479f" }
-mg-core = { git = "file:///home/august/Projects/moonglow-toolset", rev = "b450ef6468e5501b5ac5b097cd1258cf1e64479f" }
-mg-gff = { git = "file:///home/august/Projects/moonglow-toolset", rev = "b450ef6468e5501b5ac5b097cd1258cf1e64479f" }
-mg-image = { git = "file:///home/august/Projects/moonglow-toolset", rev = "b450ef6468e5501b5ac5b097cd1258cf1e64479f" }
-mg-mdl = { git = "file:///home/august/Projects/moonglow-toolset", rev = "b450ef6468e5501b5ac5b097cd1258cf1e64479f" }
-mg-preview = { git = "file:///home/august/Projects/moonglow-toolset", rev = "b450ef6468e5501b5ac5b097cd1258cf1e64479f" }
-mg-render = { git = "file:///home/august/Projects/moonglow-toolset", rev = "b450ef6468e5501b5ac5b097cd1258cf1e64479f" }
-mg-resman = { git = "file:///home/august/Projects/moonglow-toolset", rev = "b450ef6468e5501b5ac5b097cd1258cf1e64479f" }
-mg-module = { git = "file:///home/august/Projects/moonglow-toolset", rev = "b450ef6468e5501b5ac5b097cd1258cf1e64479f" }
-mg-rules = { git = "file:///home/august/Projects/moonglow-toolset", rev = "b450ef6468e5501b5ac5b097cd1258cf1e64479f" }
-mg-schema = { git = "file:///home/august/Projects/moonglow-toolset", rev = "b450ef6468e5501b5ac5b097cd1258cf1e64479f" }
-mg-set = { git = "file:///home/august/Projects/moonglow-toolset", rev = "b450ef6468e5501b5ac5b097cd1258cf1e64479f" }
-mg-testkit = { git = "file:///home/august/Projects/moonglow-toolset", rev = "b450ef6468e5501b5ac5b097cd1258cf1e64479f" }
-mg-tlk = { git = "file:///home/august/Projects/moonglow-toolset", rev = "b450ef6468e5501b5ac5b097cd1258cf1e64479f" }
-mg-uikit = { git = "file:///home/august/Projects/moonglow-toolset", rev = "b450ef6468e5501b5ac5b097cd1258cf1e64479f" }
+mg-2da = { git = "file:///home/august/Projects/moonglow-toolset", rev = "5b1b287a3d7f9719984fd74865e06d20679f1c91" }
+mg-core = { git = "file:///home/august/Projects/moonglow-toolset", rev = "5b1b287a3d7f9719984fd74865e06d20679f1c91" }
+mg-gff = { git = "file:///home/august/Projects/moonglow-toolset", rev = "5b1b287a3d7f9719984fd74865e06d20679f1c91" }
+mg-image = { git = "file:///home/august/Projects/moonglow-toolset", rev = "5b1b287a3d7f9719984fd74865e06d20679f1c91" }
+mg-mdl = { git = "file:///home/august/Projects/moonglow-toolset", rev = "5b1b287a3d7f9719984fd74865e06d20679f1c91" }
+mg-preview = { git = "file:///home/august/Projects/moonglow-toolset", rev = "5b1b287a3d7f9719984fd74865e06d20679f1c91" }
+mg-render = { git = "file:///home/august/Projects/moonglow-toolset", rev = "5b1b287a3d7f9719984fd74865e06d20679f1c91" }
+mg-resman = { git = "file:///home/august/Projects/moonglow-toolset", rev = "5b1b287a3d7f9719984fd74865e06d20679f1c91" }
+mg-module = { git = "file:///home/august/Projects/moonglow-toolset", rev = "5b1b287a3d7f9719984fd74865e06d20679f1c91" }
+mg-rules = { git = "file:///home/august/Projects/moonglow-toolset", rev = "5b1b287a3d7f9719984fd74865e06d20679f1c91" }
+mg-schema = { git = "file:///home/august/Projects/moonglow-toolset", rev = "5b1b287a3d7f9719984fd74865e06d20679f1c91" }
+mg-set = { git = "file:///home/august/Projects/moonglow-toolset", rev = "5b1b287a3d7f9719984fd74865e06d20679f1c91" }
+mg-testkit = { git = "file:///home/august/Projects/moonglow-toolset", rev = "5b1b287a3d7f9719984fd74865e06d20679f1c91" }
+mg-tlk = { git = "file:///home/august/Projects/moonglow-toolset", rev = "5b1b287a3d7f9719984fd74865e06d20679f1c91" }
+mg-uikit = { git = "file:///home/august/Projects/moonglow-toolset", rev = "5b1b287a3d7f9719984fd74865e06d20679f1c91" }
 
 # Third party (the toolset's versions)
 ab_glyph = "0.2"
@@ -87,4 +87,4 @@ strip = "debuginfo"
 # there): the viewer needs the sixth, the separators' accessible name, which
 # egui_kittest 0.37's a11y check asks of every split editor area.
 [patch.crates-io]
-egui_dock = { git = "file:///home/august/Projects/moonglow-toolset", rev = "b450ef6468e5501b5ac5b097cd1258cf1e64479f" }
+egui_dock = { git = "file:///home/august/Projects/moonglow-toolset", rev = "5b1b287a3d7f9719984fd74865e06d20679f1c91" }
