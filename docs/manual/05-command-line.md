@@ -3,7 +3,7 @@ type: Manual Page
 title: The command line
 description: The mgv command-line tool - pictures, turntables, galleries, model information, decompiling, compiling and linting without a window.
 tags: [manual, command-line, mgv]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T22:40:12Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T23:23:14Z }
 ---
 
 # The command line
@@ -98,6 +98,13 @@ mgv lint mymodel.mdl --notes
   320x320 unless given) with its name and its width, depth and height in
   meters under it (`--no-labels` leaves them out), `--columns` to a row.
   What cannot be shown keeps its tile, with the reason in it.
+- **Facts** (`info`): a model's nodes, faces, animations and textures as
+  JSON. The textures are those the game loads to draw it, as Moonglow
+  Toolset lists them (`mg model-files`, the Appearance Gallery): with its
+  supermodels', the models its emitters throw, and what its materials
+  and TXI files name; `standardmaterial` is never listed.
+  `missing_textures` names those with no material, image, PLT or TXI
+  anywhere in the load order.
 - **Compiling** (`compile`): in process by the viewer's own compiler
   (`--with native`, the default): no game and no window, every kind of
   model, skin meshes with up to 64 bones included. It keeps the part

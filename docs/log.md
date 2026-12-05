@@ -1,5 +1,8 @@
 # Update log
 
+## 2026-12-05
+* **Update**: [The plan](PLAN.md) §10.16 and [the command line](manual/05-command-line.md): `mgv info` lists textures with the toolset's walk (`mg_preview::files`), as `mg model-files` and the Appearance Gallery list them: supermodels, emitters' chunk models and what materials and TXI files name come with a model, and `standardmaterial` is never listed. The toolset is pinned by path to its unreleased commit b450ef64, to be replaced by the tag that carries it.
+
 ## 2026-12-02
 * **Update**: [The plan](PLAN.md) §10.15: locks when asked (`mgv --lock`), as ruled, planned until a toolset release carries mg-lock.
 * **Update**: [The plan](PLAN.md) §10.14 and [the command line](manual/05-command-line.md): galleries take a list (`list:FILE`): models, blueprints, files and appearance rows, each with an optional box to frame it on; every item's input and camera are in the manifest, and a manifest given as the list draws from its cameras.

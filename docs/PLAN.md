@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T07:22:43Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T23:23:14Z }
 ---
 
 # Moonglow Viewer: Plan
@@ -1632,3 +1632,43 @@ with no flag, the flag alone, the flag under a caller's `quiet`, and under
 its `gpu`; and a command-line test with a scratch `XDG_STATE_HOME`: the
 quiet lock held alone, `mgv --lock render` with `MOONGLOW_LOCK_WAIT=0`
 exits 75 while `mgv render` runs.
+
+### 10.16 `mgv info` on the toolset's texture walk (2026-12-05)
+
+The owner's ruling "mgv walk: yes". `mgv info` lists a model's textures
+with the toolset's walk, `mg_preview::files::Gatherer`, the walk of
+`mg model-files` and of the toolset's Appearance Gallery (its
+`files::textures`), so the three list the same textures for a model.
+
+- **The pin.** The walk is on the toolset's branch
+  `br67-gallery-textures`, not yet released: every toolset crate and
+  egui_dock are pinned by path to the local repository at
+  `b450ef6468e5501b5ac5b097cd1258cf1e64479f`
+  (`git = "file:///home/august/Projects/moonglow-toolset"`), as at
+  §10.12. This pin is to be replaced by the toolset tag that carries the
+  commit (5.17.x or later). From v5.7.0 the viewer needed one change:
+  `Scene`'s new `fills`, none here (`mgv-stage`).
+- **What comes with a model now.** Its own textures and materials, and
+  those of its supermodels, of the models its emitters throw (the stock
+  door `dwc_gen_02` gets `plc_rck` from its emitter's chunk model
+  `plc_chunk_s01`), and those its materials (`.mtr`) and TXI files name.
+  `standardmaterial`, the default name 3D tools write into a texture slot,
+  is never listed (`files::DEFAULT_MATERIAL`, in any case).
+- **From the model as read.** The walk starts from the nodes of the model
+  `mgv info` opened (its own textures, chunk models and supermodel), not
+  from its name in the load order: a file opened from disk need not be
+  found under its name (a name longer than 16 characters).
+- **The JSON keeps its fields and shapes.** `textures` (names, sorted)
+  and `missing_textures` change in value: names are as the game reads
+  them, lower case and cut to 16 characters; a texture is missing when
+  the load order has no MTR, image, PLT or TXI of its name (it was: no
+  image the renderer finds), so a material or a TXI alone is no longer
+  said missing. A missing chunk model or supermodel is not a texture and
+  is not listed.
+
+Tests: `info_s_textures_follow_chunks_and_skip_the_default_material`
+(authored models: an emitter's chunk with its own texture, a
+`StandardMaterial` bitmap, a texture found nowhere, the file named past
+16 characters) and `info_lists_the_toolset_s_textures` (the game's
+`dwc_gen_02`: the same list as `files::textures`, `plc_rck` in,
+`standardmaterial` out, `fxpa_cloud02` missing).

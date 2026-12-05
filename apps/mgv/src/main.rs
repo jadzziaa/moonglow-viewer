@@ -2,6 +2,7 @@
 //! turntables), reports what a model holds, decompiles, compiles and checks
 //! models.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -973,25 +974,14 @@ fn info(lib: &Library, name: &str, m: &Model, data: &[u8]) -> serde_json::Value 
     use serde_json::json;
     let mut types = std::collections::BTreeMap::<&str, usize>::new();
     let (mut faces, mut vertices) = (0, 0);
-    let mut textures = std::collections::BTreeSet::new();
     for n in &m.nodes {
         *types.entry(n.kind.type_name()).or_default() += 1;
         if let NodeKind::Mesh(mesh) = &n.kind {
             faces += mesh.faces.len();
             vertices += mesh.vertices.len();
-            for t in mesh.textures.iter().flatten() {
-                textures.insert(t.clone());
-            }
-            if let Some(mat) = &mesh.material {
-                textures.insert(mat.clone());
-            }
-        }
-        if let NodeKind::Emitter(e) = &n.kind
-            && let Some(t) = &e.texture
-        {
-            textures.insert(t.clone());
         }
     }
+    let (textures, missing) = textures(lib, m);
     let animations: Vec<serde_json::Value> = m
         .animations
         .iter()
@@ -1003,8 +993,6 @@ fn info(lib: &Library, name: &str, m: &Model, data: &[u8]) -> serde_json::Value 
             .map(|(n, _)| n)
             .filter(|n| !m.animations.iter().any(|a| a.name.eq_ignore_ascii_case(n)))
             .collect();
-    let missing: Vec<&String> =
-        textures.iter().filter(|t| mg_render::Assets::texture(lib.resman(), t).is_none()).collect();
     json!({
         "name": name,
         "internal_name": m.name,
@@ -1023,11 +1011,130 @@ fn info(lib: &Library, name: &str, m: &Model, data: &[u8]) -> serde_json::Value 
     })
 }
 
+/// The textures the game loads to draw a model, and those of them found
+/// nowhere (no MTR, image, PLT or TXI of the name): the toolset's walk
+/// (`mg_preview::files`, as `mg model-files` and the Appearance Gallery
+/// list them), started from the model as read, which a file opened from
+/// disk need not be under its name in the load order. With its own
+/// textures come its supermodels', its emitters' chunk models', and those
+/// its materials and TXI files name; never `standardmaterial`.
+fn textures(lib: &Library, m: &Model) -> (BTreeSet<String>, Vec<String>) {
+    use mg_core::ResType;
+    let mut g = mg_preview::files::Gatherer::new(lib.resman());
+    for n in &m.nodes {
+        match &n.kind {
+            NodeKind::Mesh(mesh) => {
+                for t in mesh.textures.iter().flatten().chain(&mesh.material) {
+                    g.add_texture(t);
+                }
+            }
+            NodeKind::Emitter(e) => {
+                if let Some(t) = &e.texture {
+                    g.add_texture(t);
+                }
+                if let Some(chunk) = &e.chunk {
+                    g.add_model(chunk);
+                }
+            }
+            NodeKind::Light(l) => {
+                for t in &l.flare_textures {
+                    g.add_texture(t);
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Some(sup) = m.supermodel.as_deref().filter(|s| !s.eq_ignore_ascii_case("null")) {
+        g.add_model(sup);
+    }
+    const TEXTURE: [ResType; 5] =
+        [ResType::MTR, ResType::DDS, ResType::TGA, ResType::PLT, ResType::TXI];
+    let missing: Vec<String> = g
+        .missing()
+        .iter()
+        .filter(|n| !n.ends_with(".mdl"))
+        .map(|n| n.to_ascii_lowercase())
+        .collect();
+    let found = g.files().iter().filter(|f| TEXTURE.contains(&f.key.restype));
+    let textures = found.map(|f| f.key.resref.to_string().to_ascii_lowercase());
+    (textures.chain(missing.iter().cloned()).collect(), missing)
+}
+
 #[cfg(test)]
 mod tests {
     use clap::Parser;
 
-    use super::{Cli, Cmd, plt_colors};
+    use super::{Cli, Cmd, plt_colors, textures};
+
+    /// A door: a mesh with a 3D tool's default material, one with a
+    /// texture found nowhere, and an emitter whose chunk model is drawn
+    /// with a texture of its own.
+    const DOOR: &str = "newmodel door\nsetsupermodel door NULL\nclassification door\n\
+        beginmodelgeom door\nnode dummy door\n  parent NULL\nendnode\n\
+        node trimesh slab\n  parent door\n  bitmap StandardMaterial\n  verts 3\n\
+          0 0 0\n    1 0 0\n    0 0 1\n  faces 1\n    0 1 2 1 0 0 0 0\nendnode\n\
+        node trimesh frame\n  parent door\n  bitmap scr_gone\n  verts 3\n\
+          0 0 0\n    1 0 0\n    0 0 1\n  faces 1\n    0 1 2 1 0 0 0 0\nendnode\n\
+        node emitter debris\n  parent door\n  update Explosion\n  render Normal\n\
+          blend Normal\n  texture scr_puff\n  chunkName scr_chunk\n  xgrid 1\n  ygrid 1\n\
+        endnode\nendmodelgeom door\ndonemodel door\n";
+
+    /// The chunk the door's emitter throws.
+    const CHUNK: &str = "newmodel scr_chunk\nsetsupermodel scr_chunk NULL\n\
+        classification effect\nbeginmodelgeom scr_chunk\n\
+        node trimesh scr_chunk\n  parent NULL\n  bitmap scr_rock\n  verts 3\n\
+          0 0 0\n    1 0 0\n    0 0 1\n  faces 1\n    0 1 2 1 0 0 0 0\nendnode\n\
+        endmodelgeom scr_chunk\ndonemodel scr_chunk\n";
+
+    /// `mgv info`'s textures are the toolset's walk from the model as read
+    /// (a file whose name is no resource name, too): its emitter's chunk
+    /// model's, never `standardmaterial`, and what is found nowhere still
+    /// said missing.
+    #[test]
+    fn info_s_textures_follow_chunks_and_skip_the_default_material() {
+        let dir = std::env::temp_dir().join(format!("mgv-info-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let tga = [0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 24, 0, 0, 0, 0];
+        for (name, data) in [
+            ("a_door_named_past_sixteen.mdl", DOOR.as_bytes()),
+            ("scr_chunk.mdl", CHUNK.as_bytes()),
+            ("scr_rock.tga", &tga[..]),
+            ("scr_puff.tga", &tga[..]),
+        ] {
+            std::fs::write(dir.join(name), data).unwrap();
+        }
+        let mut lib = mgv_library::Library::open(None).unwrap();
+        let path = dir.join("a_door_named_past_sixteen.mdl");
+        let opened = lib.open_input(path.to_str().unwrap()).unwrap();
+        let model = mg_mdl::Model::read(&opened.data).unwrap();
+        let (names, missing) = textures(&lib, &model);
+        assert_eq!(names.into_iter().collect::<Vec<_>>(), ["scr_gone", "scr_puff", "scr_rock"]);
+        assert_eq!(missing, ["scr_gone"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The stock door `dwc_gen_02` lists what the toolset's Appearance
+    /// Gallery and `mg model-files` list for it: `plc_rck` from its
+    /// emitter's chunk model, no `standardmaterial`.
+    #[test]
+    fn info_lists_the_toolset_s_textures() {
+        let root = mg_testkit::corpus!();
+        let install = mg_resman::GameInstall::new(root, None, "en");
+        let lib = mgv_library::Library::open(Some(install)).unwrap();
+        let model = lib.model("dwc_gen_02").expect("a base-game door");
+        let (names, missing) = textures(&lib, &model);
+        let preview = mg_preview::Preview::model("dwc_gen_02");
+        let walk = mg_preview::files::textures(lib.game(), &preview).textures;
+        let walked: std::collections::BTreeSet<String> =
+            walk.iter().map(|t| t.name.clone()).collect();
+        let walk_missing: Vec<&String> =
+            walk.iter().filter(|t| t.missing).map(|t| &t.name).collect();
+        assert_eq!(names, walked);
+        assert_eq!(missing.iter().collect::<Vec<_>>(), walk_missing);
+        assert!(names.contains("plc_rck"), "{names:?}");
+        assert!(!names.contains(mg_preview::files::DEFAULT_MATERIAL), "{names:?}");
+        assert_eq!(missing, ["fxpa_cloud02"]);
+    }
 
     #[test]
     fn the_game_s_shaders_unless_switched_off() {
