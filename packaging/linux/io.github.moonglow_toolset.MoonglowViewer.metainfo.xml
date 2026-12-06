@@ -50,6 +50,11 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.7.0" date="2026-12-05">
+      <description>
+        <p>mgv info lists a model's textures as Moonglow Toolset does: those of its supermodels, of its emitters' chunk models, and those that its materials and TXI files name. Galleries take a list of items with a fixed box for each, and record each item's camera. Moonglow Toolset 5.18.0.</p>
+      </description>
+    </release>
     <release version="0.6.0" date="2026-11-29">
       <description>
         <p>Creatures, visual effects and animation as the game shows them, on Moonglow Toolset's area view code: bows in the left hand with their strings, crossbows raised, whips with their lashes, stray tails not drawn; capes and hair swing as in the game; effects hang by the target's kind and a small creature gets the medium ground model; an effect's model alone plays as one cast at a spot; the Timeline plays on the toolset's player. Moonglow Toolset 5.7.0.</p>
