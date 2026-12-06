@@ -1683,10 +1683,10 @@ in, `standardmaterial` out, `fxpa_cloud02` missing).
 ### 10.17 A supermodel's textures are not the model's (0.7.1, 2026-12-06)
 
 Reported by a builder's library check: with 0.7.0, `mgv info` of a
-creature with no textures of its own listed 38 (its animation
+creature with no textures of its own listed dozens (its animation
 supermodel's: belt, cloak and body-part meshes), and a check that counts
-`missing_textures` went from 0 to a third of its models failing, with the
-same haks.
+`missing_textures` failed on many models it had passed, with the same
+haks.
 
 - **The cause.** 0.7.0 took the toolset's shared walk (§10.16), which
   followed a model's supermodel with the whole walk of a model. 0.6.0's
@@ -1702,17 +1702,15 @@ same haks.
 - **The fields are unchanged.** `textures` and `missing_textures` are
   what the model draws with; no field for a supermodel's textures (no one
   reads one; `mgv info a_ba` lists a skeleton's own).
-- **Against 0.6.0**, over 4,380 models of the builder's haks (every
-  `a_` and `c_` model and 4,000 more at random): `missing_textures`
-  entries 1,250 (0.6.0), 16,104 (0.7.0), 1,286 (0.7.1). The 36 more than
-  0.6.0, in 31 models, are names that no layer has a file of, each found
-  in the file that names it: a material's `textureN` slot (normal,
-  specular, roughness and height maps) or a TXI's `envmaptexture`, both
-  of which the game loads; 0.6.0 did not read materials or TXIs. Four
-  robes' PLTs, missing in 0.6.0 (which looked for an image only), are
-  found. `textures`
-  has 34,351 entries against 0.6.0's 16,295, the rest of them the same
-  materials' and TXIs' maps, which the game draws.
+- **Against 0.6.0**, on a large builder's hak set: the missing list
+  returned to about 0.6.0's size. The few new entries are real gaps:
+  names that a material's `textureN` slot (normal, specular, roughness
+  and height maps) or a TXI's `envmaptexture` gives and that no layer
+  has a file of; the game loads both, and 0.6.0 did not read materials
+  or TXIs. A few PLTs that 0.6.0 said missing (it looked for an image
+  only) are found. `textures` is longer than 0.6.0's for the same
+  reason: the maps that materials and TXIs name, and emitters' chunk
+  models' textures, which the game draws.
 
 Test: `info_lists_the_toolset_s_textures` also checks the stock `c_ghast`
 (supermodel `c_ghoul`, then `a_ba`): its own texture alone, none missing.
