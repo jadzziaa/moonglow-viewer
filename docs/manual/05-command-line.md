@@ -100,9 +100,11 @@ mgv lint mymodel.mdl --notes
   What cannot be shown keeps its tile, with the reason in it.
 - **Facts** (`info`): a model's nodes, faces, animations and textures as
   JSON. The textures are those the game loads to draw it, as Moonglow
-  Toolset lists them (`mg model-files`, the Appearance Gallery): with its
-  supermodels', the models its emitters throw, and what its materials
-  and TXI files name; `standardmaterial` is never listed.
+  Toolset lists them (`mg model-files`, the Appearance Gallery): with
+  the models its emitters throw and what its materials and TXI files
+  name. A supermodel's textures are not listed: the game takes a
+  supermodel's animations and skeleton, and draws none of its meshes.
+  `standardmaterial` is never listed.
   `missing_textures` names those with no material, image, PLT or TXI
   anywhere in the load order.
 - **Compiling** (`compile`): in process by the viewer's own compiler

@@ -1016,8 +1016,9 @@ fn info(lib: &Library, name: &str, m: &Model, data: &[u8]) -> serde_json::Value 
 /// (`mg_preview::files`, as `mg model-files` and the Appearance Gallery
 /// list them), started from the model as read, which a file opened from
 /// disk need not be under its name in the load order. With its own
-/// textures come its supermodels', its emitters' chunk models', and those
-/// its materials and TXI files name; never `standardmaterial`.
+/// textures come its emitters' chunk models' and those its materials and
+/// TXI files name; never its supermodels' (the engine draws none of a
+/// supermodel's meshes), never `standardmaterial`.
 fn textures(lib: &Library, m: &Model) -> (BTreeSet<String>, Vec<String>) {
     let mut g = mg_preview::files::Gatherer::new(lib.resman());
     g.add_read_model(m);
@@ -1111,6 +1112,12 @@ mod tests {
         assert!(names.contains("plc_rck"), "{names:?}");
         assert!(!names.contains(mg_preview::files::DEFAULT_MATERIAL), "{names:?}");
         assert_eq!(missing, ["fxpa_cloud02"]);
+        // A creature's supermodel chain (c_ghast's animations come from
+        // c_ghoul, c_ghoul's from a_ba) gives none of its textures: 0.7.0
+        // listed c_ghoul's and a_ba's too, most of them in no game file.
+        let (names, missing) = listed("c_ghast");
+        assert_eq!(names.into_iter().collect::<Vec<_>>(), ["c_ghast"]);
+        assert!(missing.is_empty(), "{missing:?}");
     }
 
     #[test]

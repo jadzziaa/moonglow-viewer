@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "apps/*"]
 
 [workspace.package]
-version = "0.7.0"
+version = "0.7.1"
 edition = "2024"
 rust-version = "1.98"
 license = "GPL-3.0-only"
@@ -19,21 +19,21 @@ mgv-ui = { path = "crates/mgv-ui" }
 
 # Moonglow Toolset crates, pinned by Cargo.lock: move the pin with
 # `cargo update -p mg-core` (all of them move together).
-mg-2da = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.18.0" }
-mg-core = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.18.0" }
-mg-gff = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.18.0" }
-mg-image = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.18.0" }
-mg-mdl = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.18.0" }
-mg-preview = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.18.0" }
-mg-render = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.18.0" }
-mg-resman = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.18.0" }
-mg-module = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.18.0" }
-mg-rules = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.18.0" }
-mg-schema = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.18.0" }
-mg-set = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.18.0" }
-mg-testkit = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.18.0" }
-mg-tlk = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.18.0" }
-mg-uikit = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.18.0" }
+mg-2da = { git = "file:///home/august/Projects/moonglow-toolset", rev = "581cd5a1b20504859073b0f3ad34450ca74e6a47" }
+mg-core = { git = "file:///home/august/Projects/moonglow-toolset", rev = "581cd5a1b20504859073b0f3ad34450ca74e6a47" }
+mg-gff = { git = "file:///home/august/Projects/moonglow-toolset", rev = "581cd5a1b20504859073b0f3ad34450ca74e6a47" }
+mg-image = { git = "file:///home/august/Projects/moonglow-toolset", rev = "581cd5a1b20504859073b0f3ad34450ca74e6a47" }
+mg-mdl = { git = "file:///home/august/Projects/moonglow-toolset", rev = "581cd5a1b20504859073b0f3ad34450ca74e6a47" }
+mg-preview = { git = "file:///home/august/Projects/moonglow-toolset", rev = "581cd5a1b20504859073b0f3ad34450ca74e6a47" }
+mg-render = { git = "file:///home/august/Projects/moonglow-toolset", rev = "581cd5a1b20504859073b0f3ad34450ca74e6a47" }
+mg-resman = { git = "file:///home/august/Projects/moonglow-toolset", rev = "581cd5a1b20504859073b0f3ad34450ca74e6a47" }
+mg-module = { git = "file:///home/august/Projects/moonglow-toolset", rev = "581cd5a1b20504859073b0f3ad34450ca74e6a47" }
+mg-rules = { git = "file:///home/august/Projects/moonglow-toolset", rev = "581cd5a1b20504859073b0f3ad34450ca74e6a47" }
+mg-schema = { git = "file:///home/august/Projects/moonglow-toolset", rev = "581cd5a1b20504859073b0f3ad34450ca74e6a47" }
+mg-set = { git = "file:///home/august/Projects/moonglow-toolset", rev = "581cd5a1b20504859073b0f3ad34450ca74e6a47" }
+mg-testkit = { git = "file:///home/august/Projects/moonglow-toolset", rev = "581cd5a1b20504859073b0f3ad34450ca74e6a47" }
+mg-tlk = { git = "file:///home/august/Projects/moonglow-toolset", rev = "581cd5a1b20504859073b0f3ad34450ca74e6a47" }
+mg-uikit = { git = "file:///home/august/Projects/moonglow-toolset", rev = "581cd5a1b20504859073b0f3ad34450ca74e6a47" }
 
 # Third party (the toolset's versions)
 ab_glyph = "0.2"
@@ -87,4 +87,4 @@ strip = "debuginfo"
 # there): the viewer needs the sixth, the separators' accessible name, which
 # egui_kittest 0.37's a11y check asks of every split editor area.
 [patch.crates-io]
-egui_dock = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.18.0" }
+egui_dock = { git = "file:///home/august/Projects/moonglow-toolset", rev = "581cd5a1b20504859073b0f3ad34450ca74e6a47" }

@@ -1647,7 +1647,7 @@ with the toolset's walk, `mg_preview::files::Gatherer`, the walk of
   §10.12. From v5.7.0 the viewer needed one change:
   `Scene`'s new `fills`, none here (`mgv-stage`).
 - **What comes with a model now.** Its own textures and materials, and
-  those of its supermodels, of the models its emitters throw (the stock
+  those of the models its emitters throw (the stock
   door `dwc_gen_02` gets `plc_rck` from its emitter's chunk model
   `plc_chunk_s01`), and those its materials (`.mtr`) and TXI files name.
   `standardmaterial`, the default name 3D tools write into a texture slot,
@@ -1679,3 +1679,37 @@ the file named past 16 characters) and `info_lists_the_toolset_s_textures`
 (the game's `dwc_gen_02`, `plc_a01`, `tdm01_a01_01`, `pmh0_chest001` and
 `c_drggreen`: the same lists as `files::textures`; for the door `plc_rck`
 in, `standardmaterial` out, `fxpa_cloud02` missing).
+
+### 10.17 A supermodel's textures are not the model's (0.7.1, 2026-12-06)
+
+Reported by a builder's library check: with 0.7.0, `mgv info` of a
+creature with no textures of its own listed 38 (its animation
+supermodel's: belt, cloak and body-part meshes), and a check that counts
+`missing_textures` went from 0 to a third of its models failing, with the
+same haks.
+
+- **The cause.** 0.7.0 took the toolset's shared walk (§10.16), which
+  followed a model's supermodel with the whole walk of a model. 0.6.0's
+  own walk read the model's nodes alone. The engine takes a supermodel's
+  animations and skeleton and draws none of its meshes: stock `a_ba`
+  names 39 textures and the game has files of 2.
+- **The fix is the toolset's** (branch `br74-supermodel-textures`, for the
+  next toolset release): `Gatherer` follows a supermodel chain for its
+  links' model files only, so `mg model-files` keeps the supermodels'
+  models and leaves out their textures, and `mgv info`, the Appearance
+  Gallery and `mg haks` list what the model draws with. The viewer pins
+  the toolset by path to that commit until the release, as at §10.12.
+- **The fields are unchanged.** `textures` and `missing_textures` are
+  what the model draws with; no field for a supermodel's textures (no one
+  reads one; `mgv info a_ba` lists a skeleton's own).
+- **Against 0.6.0**, over 4,380 models of the builder's haks (every
+  `a_` and `c_` model and 4,000 more at random): `missing_textures`
+  entries 1,250 (0.6.0), 16,104 (0.7.0), 1,286 (0.7.1). The 36 more than
+  0.6.0, in 31 models, are names that the models' materials and TXI files
+  give and that no layer has a file of (normal, specular and roughness
+  maps, a reflection map): 0.6.0 did not read materials or TXIs. `textures`
+  has 34,351 entries against 0.6.0's 16,295, the rest of them the same
+  materials' and TXIs' maps, which the game draws.
+
+Test: `info_lists_the_toolset_s_textures` also checks the stock `c_ghast`
+(supermodel `c_ghoul`, then `a_ba`): its own texture alone, none missing.

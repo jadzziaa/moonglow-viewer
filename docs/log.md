@@ -1,5 +1,8 @@
 # Update log
 
+## 2026-12-06
+* **Fix**: [The plan](PLAN.md) §10.17 and [the command line](manual/05-command-line.md): 0.7.1. `mgv info` no longer lists a supermodel's textures as the model's (the toolset's walk, fixed on its branch `br74-supermodel-textures`, pinned by path until its release).
+
 ## 2026-12-05
 * **Update**: [The plan](PLAN.md) §10.16: the toolset is pinned to its tag v5.18.0, which carries the walk and its API, in place of the pin by path.
 * **Update**: [The plan](PLAN.md) §10.16: `mgv info` takes its textures from the toolset's `Gatherer::add_read_model` and `texture_names` (toolset branch `br70-walk-api`), in place of its copy of the walk's node match; the toolset pin moves to that commit, 5b1b287a, by path, to be replaced by the tag that carries it. The output is the same (the parity test over five stock models passes).
