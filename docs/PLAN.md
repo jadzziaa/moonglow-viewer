@@ -1640,14 +1640,11 @@ with the toolset's walk, `mg_preview::files::Gatherer`, the walk of
 `mg model-files` and of the toolset's Appearance Gallery (its
 `files::textures`), so the three list the same textures for a model.
 
-- **The pin.** The walk is in toolset develop (from
-  `br67-gallery-textures`) and the API below on its branch `br70-walk-api`,
-  not yet released: every toolset crate and
-  egui_dock are pinned by path to the local repository at
-  `5b1b287a3d7f9719984fd74865e06d20679f1c91`
-  (`git = "file:///home/august/Projects/moonglow-toolset"`), as at
-  §10.12. This pin is to be replaced by the toolset tag that carries the
-  commit (5.17.x or later). From v5.7.0 the viewer needed one change:
+- **The pin.** The walk and the API below are in Moonglow Toolset
+  5.18.0: every toolset crate and egui_dock are pinned to the tag
+  `v5.18.0` (`git = "https://github.com/jadzziaa/moonglow-toolset"`). Until
+  that release they were pinned by path to the local repository, as at
+  §10.12. From v5.7.0 the viewer needed one change:
   `Scene`'s new `fills`, none here (`mgv-stage`).
 - **What comes with a model now.** Its own textures and materials, and
   those of its supermodels, of the models its emitters throw (the stock
