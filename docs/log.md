@@ -1,7 +1,7 @@
 # Update log
 
 ## 2026-12-06
-* **Fix**: [The plan](PLAN.md) §10.17 and [the command line](manual/05-command-line.md): 0.7.1. `mgv info` no longer lists a supermodel's textures as the model's (the toolset's walk, fixed on its branch `br74-supermodel-textures`, pinned by path until its release).
+* **Fix**: [The plan](PLAN.md) §10.17 and [the command line](manual/05-command-line.md): 0.7.1. `mgv info` no longer lists a supermodel's textures as the model's (the toolset's walk, fixed in Moonglow Toolset 5.19.0, to whose tag the toolset is pinned).
 
 ## 2026-12-05
 * **Update**: [The plan](PLAN.md) §10.16: the toolset is pinned to its tag v5.18.0, which carries the walk and its API, in place of the pin by path.

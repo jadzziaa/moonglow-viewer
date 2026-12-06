@@ -269,7 +269,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parking_lot",
  "percent-encoding",
- "windows-sys 0.52.0",
+ "windows-sys 0.60.2",
  "wl-clipboard-rs",
  "x11rb",
 ]
@@ -1162,7 +1162,7 @@ dependencies = [
 [[package]]
 name = "egui_dock"
 version = "0.22.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "duplicate",
  "egui",
@@ -1374,7 +1374,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2397,7 +2397,7 @@ dependencies = [
 [[package]]
 name = "mg-2da"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "mg-core",
  "thiserror 2.0.21",
@@ -2406,7 +2406,7 @@ dependencies = [
 [[package]]
 name = "mg-audio"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "mg-core",
  "thiserror 2.0.21",
@@ -2415,7 +2415,7 @@ dependencies = [
 [[package]]
 name = "mg-core"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "encoding_rs",
  "sha2 0.11.1",
@@ -2425,7 +2425,7 @@ dependencies = [
 [[package]]
 name = "mg-erf"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "flate2",
  "mg-core",
@@ -2436,7 +2436,7 @@ dependencies = [
 [[package]]
 name = "mg-gff"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "base64",
  "mg-core",
@@ -2447,7 +2447,7 @@ dependencies = [
 [[package]]
 name = "mg-image"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "mg-core",
  "png",
@@ -2458,7 +2458,7 @@ dependencies = [
 [[package]]
 name = "mg-key"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "memmap2",
  "mg-core",
@@ -2468,12 +2468,12 @@ dependencies = [
 [[package]]
 name = "mg-lock"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 
 [[package]]
 name = "mg-mdl"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "mg-core",
  "thiserror 2.0.21",
@@ -2482,7 +2482,7 @@ dependencies = [
 [[package]]
 name = "mg-module"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "anyhow",
  "fastrand",
@@ -2519,7 +2519,7 @@ dependencies = [
 [[package]]
 name = "mg-nwsync"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "base64",
  "mg-core",
@@ -2532,7 +2532,7 @@ dependencies = [
 [[package]]
 name = "mg-preview"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "glam",
  "mg-2da",
@@ -2550,7 +2550,7 @@ dependencies = [
 [[package]]
 name = "mg-render"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "bytemuck",
  "glam",
@@ -2569,7 +2569,7 @@ dependencies = [
 [[package]]
 name = "mg-resman"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "memmap2",
  "mg-core",
@@ -2582,7 +2582,7 @@ dependencies = [
 [[package]]
 name = "mg-rules"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "fastrand",
  "mg-2da",
@@ -2598,7 +2598,7 @@ dependencies = [
 [[package]]
 name = "mg-schema"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "mg-core",
  "mg-gff",
@@ -2607,7 +2607,7 @@ dependencies = [
 [[package]]
 name = "mg-script"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "cc",
  "mg-core",
@@ -2617,7 +2617,7 @@ dependencies = [
 [[package]]
 name = "mg-serve"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "mg-core",
  "rustix 1.1.5",
@@ -2626,7 +2626,7 @@ dependencies = [
 [[package]]
 name = "mg-set"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "mg-core",
  "thiserror 2.0.21",
@@ -2635,7 +2635,7 @@ dependencies = [
 [[package]]
 name = "mg-shader"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "glslang",
  "mg-core",
@@ -2647,7 +2647,7 @@ dependencies = [
 [[package]]
 name = "mg-ssf"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "mg-core",
  "thiserror 2.0.21",
@@ -2656,7 +2656,7 @@ dependencies = [
 [[package]]
 name = "mg-testkit"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "mg-lock",
  "mg-resman",
@@ -2669,7 +2669,7 @@ dependencies = [
 [[package]]
 name = "mg-testkit-gpu"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "mg-lock",
 ]
@@ -2677,7 +2677,7 @@ dependencies = [
 [[package]]
 name = "mg-tiles"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "fastrand",
  "glam",
@@ -2688,7 +2688,7 @@ dependencies = [
 [[package]]
 name = "mg-tlk"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "mg-core",
  "serde_json",
@@ -2698,7 +2698,7 @@ dependencies = [
 [[package]]
 name = "mg-uikit"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "egui",
  "egui_dock",
@@ -2709,7 +2709,7 @@ dependencies = [
 [[package]]
 name = "mg-update"
 version = "0.0.0"
-source = "git+file:///home/august/Projects/moonglow-toolset?rev=581cd5a1b20504859073b0f3ad34450ca74e6a47#581cd5a1b20504859073b0f3ad34450ca74e6a47"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.19.0#8bb3286a315c2ad57760bac01eca13957b92b4ea"
 dependencies = [
  "mg-core",
  "minisign-verify",
@@ -3441,7 +3441,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d8fae84b431384b68627d0f9b3b1245fcf9f46f6c0e3dc902e9dce64edd1967"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4041,7 +4041,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4407,7 +4407,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.5",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5169,7 +5169,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

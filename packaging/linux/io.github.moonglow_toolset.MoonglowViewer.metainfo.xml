@@ -52,7 +52,7 @@
   <releases>
     <release version="0.7.1" date="2026-12-06">
       <description>
-        <p>mgv info no longer lists a supermodel's textures as the model's: the game takes a supermodel's animations and skeleton and draws none of its meshes.</p>
+        <p>mgv info no longer lists a supermodel's textures as the model's: the game takes a supermodel's animations and skeleton and draws none of its meshes. Moonglow Toolset 5.19.0.</p>
       </description>
     </release>
     <release version="0.7.0" date="2026-12-05">
