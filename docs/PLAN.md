@@ -1705,9 +1705,12 @@ same haks.
 - **Against 0.6.0**, over 4,380 models of the builder's haks (every
   `a_` and `c_` model and 4,000 more at random): `missing_textures`
   entries 1,250 (0.6.0), 16,104 (0.7.0), 1,286 (0.7.1). The 36 more than
-  0.6.0, in 31 models, are names that the models' materials and TXI files
-  give and that no layer has a file of (normal, specular and roughness
-  maps, a reflection map): 0.6.0 did not read materials or TXIs. `textures`
+  0.6.0, in 31 models, are names that no layer has a file of, each found
+  in the file that names it: a material's `textureN` slot (normal,
+  specular, roughness and height maps) or a TXI's `envmaptexture`, both
+  of which the game loads; 0.6.0 did not read materials or TXIs. Four
+  robes' PLTs, missing in 0.6.0 (which looked for an image only), are
+  found. `textures`
   has 34,351 entries against 0.6.0's 16,295, the rest of them the same
   materials' and TXIs' maps, which the game draws.
 
