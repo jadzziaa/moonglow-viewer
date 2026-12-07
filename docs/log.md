@@ -1,5 +1,8 @@
 # Update log
 
+## 2026-12-07
+* **Feature**: [The plan](PLAN.md) §10.18, [the window](manual/02-the-window.md), and [the command line](manual/05-command-line.md): a texture behind the model in place of the background color (V3, for 0.8): a texture of the load order or a TGA, DDS, or PNG file, stretched or tiled; `--background-texture` and `--background-fit`, and the Background popover's Texture row. The stage is drawn on black and on mid-gray and put over the texture by its coverage, with no change to the toolset.
+
 ## 2026-12-06
 * **Fix**: [The plan](PLAN.md) §10.17 and [the command line](manual/05-command-line.md): 0.7.1. `mgv info` no longer lists a supermodel's textures as the model's (the toolset's walk, fixed in Moonglow Toolset 5.19.0, to whose tag the toolset is pinned).
 

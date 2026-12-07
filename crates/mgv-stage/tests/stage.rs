@@ -1100,3 +1100,136 @@ fn a_dangly_mesh_swings_by_its_animation_not_by_the_world() {
     assert!(stage.actor(id).unwrap().dangly_moving(), "moved by its animation: swings");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A picture behind the stage: each pixel the stage over the picture by
+/// its coverage (from the stage drawn on black and on mid-gray, the
+/// smoothed edges with it), the picture itself where
+/// nothing covers it, tiled at its own size or stretched, the same bytes
+/// twice.
+#[test]
+fn a_backdrop_shows_behind_the_stage() {
+    use std::sync::Arc;
+
+    use mg_image::Rgba;
+    use mgv_stage::backdrop::{self, Backdrop, Fit};
+    use mgv_stage::headless::{self, Shot};
+    let Some(gpu) = gpu() else { return };
+    let dir = scratch("backdrop");
+    std::fs::write(dir.join("panel.mdl"), PANEL).unwrap();
+    let mut lib = Library::open(None).unwrap();
+    lib.open_file(&dir.join("panel.mdl")).unwrap();
+    let mut stage = Stage::new(gpu.clone());
+    stage.add_model(&lib, "panel", Mat4::IDENTITY).unwrap();
+    stage.settle(&lib, 0.0, 30.0);
+    let mut vp = Viewport::new(&gpu);
+    // A 5 by 3 picture of distinct colors (rows top first).
+    let mut picture = Rgba::new(5, 3);
+    for (i, p) in picture.data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        *p = [(i * 17) as u8, 255 - (i * 13) as u8, (i * 40 % 256) as u8, 255];
+    }
+    let picture = Arc::new(picture);
+    let texel = |x: usize, y: usize| {
+        let i = ((y % 3) * 5 + x % 5) * 4;
+        [picture.data[i], picture.data[i + 1], picture.data[i + 2]]
+    };
+    // (From −Y, the side the panel shows, and above.)
+    let shot = Shot {
+        size: (64, 48),
+        yaw: Some(-60.0),
+        pitch: Some(35.0),
+        zoom: 1.6,
+        key_light: 0.3,
+        ..Shot::default()
+    };
+    let cam = shot.camera(&stage);
+    let mut take = |shot: &Shot| headless::picture(&stage, &mut vp, &lib, shot, &cam);
+    let black = take(&Shot { background: Some(backdrop::ON_BLACK), ..shot.clone() });
+    let white = take(&Shot { background: Some(backdrop::ON_GRAY), ..shot.clone() });
+    let tiled = Shot {
+        backdrop: Some(Backdrop::new("picture", picture.clone(), Fit::Tile)),
+        ..shot.clone()
+    };
+    let over = take(&tiled);
+    assert_eq!(take(&tiled), over, "the same bytes twice");
+    let (mut covered, mut bare, mut between) = (0, 0, 0);
+    for y in 0..48 {
+        for x in 0..64 {
+            let i = (y * 64 + x) * 4;
+            let px = |img: &Rgba| [img.data[i], img.data[i + 1], img.data[i + 2]];
+            let (b, w, got) = (px(&black), px(&white), px(&over));
+            let want = backdrop::over(b, w, texel(x, y));
+            let off = (0..3).map(|c| got[c].abs_diff(want[c])).max().unwrap();
+            assert!(off <= 1, "({x}, {y}): {got:?}, not {want:?} (on black {b:?}, white {w:?})");
+            match (b == w, w == [128; 3] && b == [0; 3]) {
+                (true, _) => covered += 1,
+                (_, true) => {
+                    assert_eq!(got, texel(x, y), "({x}, {y}): bare, the picture's own");
+                    bare += 1;
+                }
+                _ => between += 1,
+            }
+        }
+    }
+    assert!(covered > 50 && bare > 1000 && between > 20, "{covered} {bare} {between}");
+
+    // Stretched: the picture's corners at the view's corners.
+    let stretched =
+        Shot { backdrop: Some(Backdrop::new("picture", picture.clone(), Fit::Stretch)), ..shot };
+    let img = take(&stretched);
+    let at = |x: usize, y: usize| {
+        let i = (y * 64 + x) * 4;
+        [img.data[i], img.data[i + 1], img.data[i + 2]]
+    };
+    assert_eq!(at(0, 0), texel(0, 0));
+    assert_eq!(at(63, 0), texel(4, 0));
+    assert_eq!(at(0, 47), texel(0, 2));
+    assert_eq!(at(63, 47), texel(4, 2));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The ground's shadow over a backdrop: where the ground is in shadow, the
+/// stage drawn on black is black and on mid-gray darker, so the picture shows
+/// darkened there; the rest of the ground is unseen (the picture itself).
+#[test]
+fn the_ground_s_shadow_falls_on_a_backdrop() {
+    use std::sync::Arc;
+
+    use mg_image::Rgba;
+    use mgv_stage::backdrop::{self, Backdrop, Fit};
+    use mgv_stage::headless::{self, Shot};
+    let root = mg_testkit::corpus!();
+    let Some(gpu) = gpu() else { return };
+    let mut lib = Library::open(Some(GameInstall::new(root, None, "en"))).unwrap();
+    let opened = lib.open_input("plc_a01").unwrap();
+    let mut stage = Stage::new(gpu.clone());
+    let mut viewport = Viewport::new(&gpu);
+    mgv_stage::subject::show(&mut stage, &lib, &opened).unwrap();
+    stage.shadow = true;
+    let mut gray = Rgba::new(1, 1);
+    gray.data.copy_from_slice(&[200, 200, 200, 255]);
+    let shot = Shot { size: (160, 160), zoom: 1.6, ..Default::default() };
+    stage.settle(&lib, shot.time, shot.fps);
+    let cam = shot.camera(&stage);
+    let mut take = |s: &Shot| headless::picture(&stage, &mut viewport, &lib, s, &cam);
+    let black = take(&Shot { background: Some(backdrop::ON_BLACK), ..shot.clone() });
+    let white = take(&Shot { background: Some(backdrop::ON_GRAY), ..shot.clone() });
+    let over = take(&Shot {
+        backdrop: Some(Backdrop::new("gray", Arc::new(gray), Fit::Tile)),
+        ..shot.clone()
+    });
+    let mut shaded = 0;
+    for ((b, w), o) in black
+        .data
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(white.data.as_chunks::<4>().0)
+        .zip(over.data.as_chunks::<4>().0)
+    {
+        if b[..3] == [0; 3] && (20..110).contains(&w[0]) && w[0] == w[1] && w[1] == w[2] {
+            shaded += 1;
+            assert!(o[0] < 200 && o[0] == o[1], "darkened gray: {o:?}");
+        }
+    }
+    assert!(shaded > 200, "the shadow over the picture: {shaded} pixels");
+}

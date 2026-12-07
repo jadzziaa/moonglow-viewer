@@ -27,6 +27,9 @@ pub struct Shot {
     /// the picture).
     pub zoom: f32,
     pub background: Option<[f32; 3]>,
+    /// A picture behind the stage in place of the background color
+    /// ([`crate::backdrop`]).
+    pub backdrop: Option<crate::Backdrop>,
     /// A light at the camera, so the sides in view are lit whatever the
     /// sun's direction (a mesh with no ambient colour is black out of the
     /// sun): its linear strength, 0 (none) to 1. About 0.3 is as strong as
@@ -60,6 +63,7 @@ impl Default for Shot {
             pitch: None,
             zoom: 1.0,
             background: None,
+            backdrop: None,
             key_light: 0.0,
             plt_colors: None,
             casters: false,
@@ -190,8 +194,8 @@ pub fn picture(
 
 /// The viewport's last frame, read back (rows top first).
 fn read_back(stage: &Stage, viewport: &Viewport) -> Rgba {
-    let targets = viewport.current().expect("drawn before it is read");
-    stage.gpu().read_rgba(&targets.color)
+    let (color, _) = viewport.shown().expect("drawn before it is read");
+    stage.gpu().read_rgba(color)
 }
 
 /// Draws [`picture`]'s frame into the viewport's targets; `wait`: the
@@ -206,22 +210,28 @@ fn draw(
     wait: bool,
 ) {
     let camera = cam.camera();
-    let mut scene = stage.scene(camera.view());
-    if let Some(bg) = shot.background {
-        scene.background = bg;
-    }
-    scene.lights.extend(shot.key_light(cam));
-    if shot.plt_colors.is_some() {
-        for i in scene.instances.iter_mut().filter(|i| i.plt_colors.is_none()) {
-            i.plt_colors = shot.plt_colors;
+    let on = |background: [f32; 3]| {
+        let mut scene = stage.scene_on(camera.view(), background);
+        scene.lights.extend(shot.key_light(cam));
+        if shot.plt_colors.is_some() {
+            for i in scene.instances.iter_mut().filter(|i| i.plt_colors.is_none()) {
+                i.plt_colors = shot.plt_colors;
+            }
         }
-    }
+        scene
+    };
     // (A picture drawn once: the frame waits for the game's programs,
     // unless the caller draws it again.)
     let renderer = viewport.renderer();
     renderer.game_shaders = shot.game_shaders;
     renderer.game_background = !wait;
-    viewport.draw(stage.gpu(), lib.resman(), &scene, &camera, shot.size);
+    match &shot.backdrop {
+        Some(b) => viewport.draw_over(stage.gpu(), lib.resman(), &on, &camera, shot.size, b, None),
+        None => {
+            let scene = on(shot.background.unwrap_or(stage.lighting.background));
+            viewport.draw(stage.gpu(), lib.resman(), &scene, &camera, shot.size);
+        }
+    }
 }
 
 /// `frames` pictures turning once around the stage, the animation running

@@ -926,6 +926,10 @@ pub fn write_index(
             "pitch": shot.pitch,
             "zoom": shot.zoom,
             "plt_colors": shot.plt_colors,
+            "backdrop": shot.backdrop.as_ref().map(|b| json!({
+                "name": b.name,
+                "fit": format!("{:?}", b.fit).to_lowercase(),
+            })),
         },
         "items": items,
     });

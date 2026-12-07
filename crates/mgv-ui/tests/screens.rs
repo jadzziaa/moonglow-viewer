@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
 use mg_core::ResType;
 use mg_resman::ResKey;
 use mgv_ui::{Action, NoDialogs, Settings, Viewer};
@@ -347,4 +348,29 @@ fn part_d() {
     shoot(&mut h, "m6-d-dragging");
     h.input_mut().events.push(button(to, false));
     shoot(&mut h, "m6-d-dragged");
+}
+
+/// A texture behind the model: a ghast and the shadow it casts on the
+/// ground, over a tiled game texture, and the Background popover open on
+/// its Texture row.
+#[test]
+#[ignore]
+fn background_texture() {
+    mg_testkit::gpu::hold();
+    let root = mg_testkit::corpus!();
+    let (mut v, rs) = viewer(root);
+    v.actions.push(Action::OpenResource(ResKey::parse("c_ghast", ResType::MDL).unwrap()));
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1500.0, 900.0))
+        .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(rs))
+        .build_ui_state(|ui, v: &mut Viewer| v.ui(ui), v);
+    h.run_steps(4);
+    if let Some(g) = &mut h.state_mut().gfx {
+        g.backdrop_field = "c_ghoul".into();
+        g.backdrop_fit = mgv_stage::Fit::Tile;
+    }
+    h.state_mut().actions.push(Action::SetBackdrop(Some("c_ghoul".into())));
+    shoot(&mut h, "background-texture");
+    h.get_by_label(mgv_ui::view3d::HEADER).get_by_label("Background").click();
+    shoot(&mut h, "background-popover");
 }

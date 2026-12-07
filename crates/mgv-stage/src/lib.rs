@@ -14,6 +14,7 @@
 //! request gives the same image (particles use a fixed seed).
 
 pub mod actor;
+pub mod backdrop;
 pub mod camera;
 pub mod headless;
 pub mod lighting;
@@ -36,6 +37,7 @@ use mgv_library::Library;
 use thiserror::Error;
 
 pub use actor::{Actor, ActorId, Animations, Look, Placement, PlayMode, Player};
+pub use backdrop::{Backdrop, Fit};
 pub use camera::OrbitCamera;
 pub use lighting::Lighting;
 pub use mg_preview::play::{Mode, Play, Then};
@@ -101,8 +103,10 @@ pub struct Stage {
     /// The box around what is shown at rest, where the ground lies: taken
     /// at the first step after what is shown changed.
     rest_box: Option<(Vec3, Vec3)>,
-    /// The ground's model, in the background colour it was made for.
-    ground: Option<([f32; 3], Arc<GpuModel>)>,
+    /// The ground's models, each in the background colour it was made
+    /// for: the background's, and black and mid-gray for a backdrop's
+    /// drawings ([`Stage::scene_on`]).
+    grounds: Vec<([f32; 3], Arc<GpuModel>)>,
     /// The previews shown, each drawn through the toolset's `Composed`.
     figures: Vec<Figure>,
 }
@@ -226,7 +230,7 @@ impl Stage {
             casters: false,
             shadow: false,
             rest_box: None,
-            ground: None,
+            grounds: Vec::new(),
             figures: Vec::new(),
         }
     }
@@ -517,10 +521,13 @@ impl Stage {
             if self.rest_box.is_none() {
                 self.rest_box = self.bounds();
             }
-            let background = self.lighting.background;
-            if self.ground.as_ref().is_none_or(|(b, _)| *b != background) {
-                let model = Arc::new(ground_model(background));
-                self.ground = Some((background, Arc::new(GpuModel::new(&self.gpu, model))));
+            let wanted = [self.lighting.background, backdrop::ON_BLACK, backdrop::ON_GRAY];
+            self.grounds.retain(|(b, _)| wanted.contains(b));
+            for bg in wanted {
+                if !self.grounds.iter().any(|(b, _)| *b == bg) {
+                    let model = Arc::new(ground_model(bg));
+                    self.grounds.push((bg, Arc::new(GpuModel::new(&self.gpu, model))));
+                }
             }
         }
     }
@@ -528,6 +535,13 @@ impl Stage {
     /// The renderer's scene, for a camera with this view matrix (particles
     /// face it).
     pub fn scene(&self, view: Mat4) -> Scene {
+        self.scene_on(view, self.lighting.background)
+    }
+
+    /// [`Stage::scene`] on another background color, the ground in it too
+    /// (unseen but for the shadow on it): one of the backdrop's drawings,
+    /// on black or on mid-gray, or the background's own.
+    pub fn scene_on(&self, view: Mat4, background: [f32; 3]) -> Scene {
         let mut instances = Vec::new();
         let mut particles = Vec::new();
         let mut lights = self.lighting.lights.clone();
@@ -594,8 +608,9 @@ impl Stage {
             }
             instances.extend(self.chunks.iter().cloned());
         }
-        let ground = match (&self.ground, self.rest_box) {
-            (Some((_, model)), Some(rest)) if self.shadow && !self.casters => {
+        let model = self.grounds.iter().find(|(b, _)| *b == background).map(|(_, m)| m);
+        let ground = match (model, self.rest_box) {
+            (Some(model), Some(rest)) if self.shadow && !self.casters => {
                 Some(ground(model.clone(), rest))
             }
             _ => None,
@@ -606,7 +621,7 @@ impl Stage {
             lights,
             area: self.lighting.area,
             fog: self.lighting.fog,
-            background: self.lighting.background,
+            background,
             particles,
             env_map: self.lighting.env_map.clone(),
             sky: None,

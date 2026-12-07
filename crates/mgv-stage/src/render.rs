@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use mg_image::Rgba;
 use mg_render::{Assets, Camera, Gpu, Renderer, Scene, Targets};
 
+use crate::backdrop::{Backdrop, Layers, ON_BLACK, ON_GRAY};
 use crate::overlay::{Overlay, OverlayPass};
 
 /// The colour format the viewer draws in. The renderer writes gamma-space
@@ -22,6 +23,12 @@ pub struct Viewport {
     renderer: Renderer,
     overlays: OverlayPass,
     targets: Option<Targets>,
+    /// The stage over a backdrop ([`Viewport::draw_over`]), made when
+    /// first asked for.
+    layers: Option<Layers>,
+    /// The last frame was put over a backdrop: [`Viewport::shown`] is
+    /// the layers' picture.
+    over: bool,
 }
 
 /// Where the game's compiled programs are kept between runs
@@ -60,7 +67,13 @@ impl Viewport {
         if let Some(Some(dir)) = SHADER_CACHE.get() {
             renderer.set_shader_cache(Some(dir.clone()));
         }
-        Viewport { renderer, overlays: OverlayPass::new(gpu), targets: None }
+        Viewport {
+            renderer,
+            overlays: OverlayPass::new(gpu),
+            targets: None,
+            layers: None,
+            over: false,
+        }
     }
 
     /// What the last frame drew (how many meshes the game's programs drew,
@@ -109,12 +122,54 @@ impl Viewport {
         size: (u32, u32),
     ) -> &Targets {
         self.targets(gpu, size);
+        self.over = false;
         let t = self.targets.as_ref().expect("made above");
         // (With the targets' framebuffer copies, as the toolset's views
         // draw: shiny water by the game's `fswater`, particles soft where
         // they meet what is behind them.)
         self.renderer.render_targets(gpu, assets, scene, camera, t);
         t
+    }
+
+    /// Draws the stage over `backdrop` (`crate::backdrop`): the scene
+    /// `on` gives for a background color drawn on black and on mid-gray,
+    /// each with `overlay` over it, and the two put over the picture.
+    /// [`Viewport::shown`] is then that picture.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_over(
+        &mut self,
+        gpu: &Gpu,
+        assets: &dyn Assets,
+        on: &dyn Fn([f32; 3]) -> Scene,
+        camera: &Camera,
+        size: (u32, u32),
+        backdrop: &Backdrop,
+        overlay: Option<&Overlay>,
+    ) {
+        for bg in [ON_BLACK, ON_GRAY] {
+            self.targets(gpu, size);
+            let t = self.targets.as_ref().expect("made above");
+            self.renderer.render_targets(gpu, assets, &on(bg), camera, t);
+            if let Some(o) = overlay {
+                self.overlays.draw(gpu, o, camera, t);
+            }
+            let layers = self.layers.get_or_insert_with(|| Layers::new(gpu));
+            if bg == ON_BLACK {
+                layers.keep_black(gpu, &t.color, t.size);
+            } else {
+                layers.compose(gpu, &t.color_view, backdrop, t.size);
+            }
+        }
+        self.over = true;
+    }
+
+    /// The last frame's picture: the targets' color, or the stage over its
+    /// backdrop after [`Viewport::draw_over`].
+    pub fn shown(&self) -> Option<(&wgpu::Texture, &wgpu::TextureView)> {
+        if self.over {
+            return self.layers.as_ref().and_then(Layers::out);
+        }
+        self.targets.as_ref().map(|t| (&t.color, &t.color_view))
     }
 
     /// Draws overlays over the last frame (drawn with `camera`), tested

@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T23:23:14Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T05:46:30Z }
 ---
 
 # Moonglow Viewer: Plan
@@ -1713,3 +1713,42 @@ haks.
 
 Test: `info_lists_the_toolset_s_textures` also checks the stock `c_ghast`
 (supermodel `c_ghoul`, then `a_ba`): its own texture alone, none missing.
+
+### 10.18 A texture behind the stage (V3, 0.8, 2026-12-07)
+
+The owner's ruling on the Viewer ideas (TR-order A: V3, V6, V2, then V1
+for 0.8). The stage's background is a color, as before, or a picture:
+a texture of the load order by name, or a TGA, DDS, or PNG file,
+stretched over the view or tiled at its own size from its top left
+(`mgv_stage::Backdrop`, `Fit`; `Shot::backdrop`; `--background-texture`
+and `--background-fit`; the Background popover's Texture row).
+
+No toolset change. The renderer clears its target to the background and
+has no public way to draw under the scene, and the Sky slot is V2's. So
+the viewer draws the stage twice, on black and on mid-gray (128), its
+ground in the same color (`Stage::scene_on`, a ground model kept for
+each), and puts the two over the picture in a pass of its own
+(`backdrop::Layers`): each pixel's coverage is 1 less the difference
+over the gray, taken from the channel that grew most, and its color is
+the drawing on black, already multiplied by it; the picture goes under
+as `color + (1 - coverage) × picture`. Smoothed edges, see-through
+meshes, the ground's shadow (black on black, darker gray on gray), and
+added light (a fire's glow, the same in both) come out over the picture
+as over a color, and the ground itself is unseen. The gray is mid-gray,
+not white: on white an effect's glow was cut off at 255, and the
+texture showed dark under it; the channel that grew most is the one
+least cut off. A glow brighter than the gray in every channel still
+reads as partly covering (the texture shows less under it than added
+light would let it). The cost is a second drawing, only while a texture
+shows. Every toolset picture stays as it was.
+
+Tests: `backdrop::tests` (the coverage arithmetic, a glow cut at white,
+a name or file not found); `stage.rs`'s
+`a_backdrop_shows_behind_the_stage` (every pixel against the arithmetic
+from the two drawings, the picture's own texel where nothing covers it,
+tiled and stretched, the same bytes twice) and
+`the_ground_s_shadow_falls_on_a_backdrop` (`plc_a01`: the shadow over
+the picture); `app.rs`'s `a_background_texture_from_the_popover`
+(Open File, Tile, a name not found in the Log, Clear); the command
+line's `a_background_texture_s_arguments`; `screens.rs`'s
+`background_texture` (by hand).

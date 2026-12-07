@@ -86,6 +86,12 @@ pub enum Action {
     CloseBuffer,
     Frame,
     SetView(View),
+    /// Shows the texture (a name of the load order, or a file) behind the
+    /// stage in place of the background color, fitted as the Background
+    /// popover has it; `None`: the color again.
+    SetBackdrop(Option<String>),
+    /// Asks for a picture file and shows it behind the stage.
+    BackdropFileDialog,
     AddFolderDialog,
     AddArchiveDialog,
     GameFolderDialog,
@@ -390,6 +396,20 @@ impl Viewer {
     fn data_changed(&mut self) {
         self.browser.invalidate();
         self.pictures.forget();
+    }
+
+    /// Shows `source` behind the stage (`mgv_stage::Backdrop::load`), or
+    /// the background color again; what could not be read goes to the Log.
+    fn set_backdrop(&mut self, source: Option<String>) {
+        let Some(g) = &mut self.gfx else { return };
+        let Some(source) = source else {
+            g.backdrop = None;
+            return;
+        };
+        match mgv_stage::Backdrop::load(self.lib.resman(), &source, g.backdrop_fit) {
+            Ok(b) => g.backdrop = Some(b),
+            Err(e) => self.error(format!("Background texture: {e}")),
+        }
     }
 
     pub fn info(&mut self, text: impl Into<String>) {
@@ -717,6 +737,17 @@ impl Viewer {
                 }
             }
             Action::Open(p) => self.open(&p),
+            Action::SetBackdrop(source) => self.set_backdrop(source),
+            Action::BackdropFileDialog => {
+                let filters: &[(&str, &[&str])] = &[("Pictures", &["tga", "dds", "png"])];
+                if let Some(p) = self.dialogs.open_file("Background Texture", filters) {
+                    let source = p.display().to_string();
+                    if let Some(g) = &mut self.gfx {
+                        g.backdrop_field = source.clone();
+                    }
+                    self.set_backdrop(Some(source));
+                }
+            }
             Action::OpenResource(k) => self.open_resource(k),
             Action::OpenCreature(look) => self.open_creature(look),
             Action::SetColors(colors) => {

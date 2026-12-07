@@ -764,3 +764,62 @@ fn double_click(h: &mut Harness<'_, Viewer>, at: egui::Pos2) {
     }
     h.run_steps(3);
 }
+
+/// The Background popover's Texture row: Open File shows a picture behind
+/// the model (the view's corner is the picture's), Tile and Stretch fit
+/// it, a name the load order lacks is said in the Log, and Clear shows the
+/// color again.
+#[test]
+fn a_background_texture_from_the_popover() {
+    let dir = scratch("backdrop");
+    let model = dir.join("tri.mdl");
+    std::fs::write(&model, MODEL).unwrap();
+    // (An uncompressed 32-bit TGA, 4 by 4, all one green.)
+    let picture = dir.join("green.tga");
+    let mut tga = vec![0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 4, 0, 32, 8];
+    tga.extend([30, 200, 10, 255].repeat(16));
+    std::fs::write(&picture, tga).unwrap();
+    let Some(mut h) = harness(false, Box::new(Answer(Some(picture.clone())))) else { return };
+    h.state_mut().actions.push(Action::Open(model));
+    h.run_steps(3);
+    let header = mgv_ui::view3d::HEADER;
+    h.get_by_label(header).get_by_label("Background").click();
+    h.run_steps(2);
+    h.get_by_label("Open File…").click();
+    h.run_steps(3);
+    let corner = |h: &Harness<'_, Viewer>| {
+        let g = h.state().gfx.as_ref().unwrap();
+        let (texture, _) = g.viewport.shown().unwrap();
+        let img = g.stage.gpu().read_rgba(texture);
+        [img.data[0], img.data[1], img.data[2]]
+    };
+    {
+        let g = h.state().gfx.as_ref().unwrap();
+        let b = g.backdrop.as_ref().expect("shown");
+        assert_eq!((b.image.width, b.fit), (4, mgv_stage::Fit::Stretch));
+        assert_eq!(g.backdrop_field, picture.display().to_string());
+    }
+    assert_eq!(corner(&h), [10, 200, 30], "the picture behind the model");
+    h.get_by_label("Tile").click();
+    h.run_steps(2);
+    assert_eq!(
+        h.state().gfx.as_ref().unwrap().backdrop.as_ref().unwrap().fit,
+        mgv_stage::Fit::Tile
+    );
+    assert_eq!(corner(&h), [10, 200, 30]);
+    // A name the load order lacks: said, and the picture stays.
+    h.state_mut().actions.push(Action::SetBackdrop(Some("no_such_texture".into())));
+    h.run_steps(2);
+    let said =
+        h.state().log.iter().any(|l| l.text.starts_with("Background texture: no_such_texture"));
+    assert!(said, "{:?}", h.state().log.last());
+    assert!(h.state().gfx.as_ref().unwrap().backdrop.is_some());
+    h.get_by_label("Clear").click();
+    h.run_steps(3);
+    assert!(h.state().gfx.as_ref().unwrap().backdrop.is_none());
+    let bg = h.state().gfx.as_ref().unwrap().stage.lighting.background;
+    let want = bg.map(|c| (c * 255.0).round() as u8);
+    let got = corner(&h);
+    assert!((0..3).all(|i| got[i].abs_diff(want[i]) <= 1), "the color again: {got:?}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

@@ -3,7 +3,7 @@ type: Manual Page
 title: The command line
 description: The mgv command-line tool - pictures, turntables, galleries, model information, decompiling, compiling and linting without a window.
 tags: [manual, command-line, mgv]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T23:23:14Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T05:46:30Z }
 ---
 
 # The command line
@@ -20,6 +20,7 @@ Inputs are files or the game's resources: `plc_a01`, `nw_chicken.utc`,
 ```sh
 mgv render plc_a01 -o chest.png --size 1024x1024 --time 1.5
 mgv render appearance:6 --vfx 4 --light env:0:night -o warded.png
+mgv render c_ghast --background-texture c_ghoul --background-fit tile -o ghast.png
 mgv turntable c_golemerald --frames 48 -o golem.png      # an animated PNG
 mgv clip nw_bandit001.utc --vfx 22 --duration 2 --fps 12 --frames fireball/ -o fireball.png
 mgv gallery placeables -o gallery/ --size 256x256
@@ -45,7 +46,16 @@ mgv lint mymodel.mdl --notes
   base): `metal1=40,leather1=12` (layers skin, hair, metal1, metal2,
   cloth1, cloth2, leather1, leather2, tattoo1, tattoo2; palette rows 0 to
   175; the rest 0) or ten rows in that order. Creatures and blueprints
-  keep their own colors. `--casters` shows a model's shadow casters (the
+  keep their own colors. `--background` sets the background's color
+  (R,G,B, each 0 to 1). `--background-texture` shows a picture behind
+  the model in place of the color: a texture of the game or a hak by its
+  name (`c_ghoul`), or a TGA, DDS, or PNG file. By default the picture
+  is stretched over the whole picture (`--background-fit stretch`).
+  `--background-fit tile` repeats it at its own size from the top-left
+  corner. The model's smooth edges, its see-through parts, and the light
+  that its effects add show over the texture as they show over a color.
+  A picture with a background texture is drawn twice, so it takes twice
+  as long. `--casters` shows a model's shadow casters (the
   meshes with `render 0` and `shadow 1`) in blue in place of its visible
   meshes. Pictures are drawn with the game's own shaders, as in the
   window (each compiled once, then kept in the cache folder; one that does

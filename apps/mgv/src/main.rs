@@ -224,6 +224,14 @@ struct ShotArgs {
     /// Background color, R,G,B in 0–1 (gamma space).
     #[arg(long)]
     background: Option<String>,
+    /// A picture behind the model in place of the background color: a
+    /// texture of the load order by name, or a TGA, DDS or PNG file.
+    #[arg(long, value_name = "NAME_OR_FILE")]
+    background_texture: Option<String>,
+    /// How the background texture fills the picture: stretched over it,
+    /// or tiled at the texture's own size.
+    #[arg(long, value_enum, default_value_t = FitArg::Stretch)]
+    background_fit: FitArg,
     /// Leave the model's own lights off.
     #[arg(long)]
     no_model_lights: bool,
@@ -309,6 +317,12 @@ fn plt_colors(spec: &str) -> Result<[u8; 10]> {
 enum FramingArg {
     Clip,
     Model,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum FitArg {
+    Stretch,
+    Tile,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -400,7 +414,7 @@ fn run(cli: Cli) -> Result<()> {
         Cmd::Render { input, output, shot } => {
             let mut lib = library(&cli)?;
             let (mut stage, mut vp, name) = staged(&mut lib, input, shot)?;
-            let img = headless::still(&mut stage, &mut vp, &lib, &shot.to_shot()?);
+            let img = headless::still(&mut stage, &mut vp, &lib, &shot.to_shot(&lib)?);
             shader_warnings(vp.shader_failures());
             let out = output.clone().unwrap_or_else(|| PathBuf::from(format!("{name}.png")));
             mgv_stage::render::save_png(&img, &out)
@@ -410,7 +424,7 @@ fn run(cli: Cli) -> Result<()> {
         Cmd::Turntable { input, output, frames, frames_only, shot } => {
             let mut lib = library(&cli)?;
             let (mut stage, mut vp, name) = staged(&mut lib, input, shot)?;
-            let s = shot.to_shot()?;
+            let s = shot.to_shot(&lib)?;
             let images = headless::turntable(&mut stage, &mut vp, &lib, &s, *frames);
             shader_warnings(vp.shader_failures());
             if *frames_only {
@@ -429,7 +443,7 @@ fn run(cli: Cli) -> Result<()> {
         }
         Cmd::Clip { input, output, frames, duration, frame, json, shot } => {
             let mut lib = library(&cli)?;
-            let s = shot.to_shot()?;
+            let s = shot.to_shot(&lib)?;
             if !(duration.is_finite() && *duration > 0.0) {
                 bail!("--duration: seconds, more than 0");
             }
@@ -496,7 +510,7 @@ fn run(cli: Cli) -> Result<()> {
             }
             let gpu = mg_render::Gpu::headless().ok_or_else(|| anyhow!("no GPU adapter found"))?;
             let opts = mgv_gallery::Options {
-                shot: shot.to_shot()?,
+                shot: shot.to_shot(&lib)?,
                 out: output.clone(),
                 title: title.clone().unwrap_or_else(|| source.clone()),
                 incremental: !*full,
@@ -573,7 +587,7 @@ fn run(cli: Cli) -> Result<()> {
                 shot_args.size = "320x320".into();
             }
             let opts = mgv_gallery::sheet::Options {
-                shot: shot_args.to_shot()?,
+                shot: shot_args.to_shot(&lib)?,
                 columns: columns.unwrap_or(0),
                 labels: !*no_labels,
             };
@@ -736,7 +750,7 @@ fn run(cli: Cli) -> Result<()> {
 }
 
 impl ShotArgs {
-    fn to_shot(&self) -> Result<Shot> {
+    fn to_shot(&self, lib: &Library) -> Result<Shot> {
         let (w, h) = self
             .size
             .split_once(['x', 'X'])
@@ -768,6 +782,17 @@ impl ShotArgs {
             pitch: self.pitch,
             zoom: self.zoom,
             background,
+            backdrop: match &self.background_texture {
+                Some(s) => {
+                    let fit = match self.background_fit {
+                        FitArg::Stretch => mgv_stage::Fit::Stretch,
+                        FitArg::Tile => mgv_stage::Fit::Tile,
+                    };
+                    let b = mgv_stage::Backdrop::load(lib.resman(), s, fit);
+                    Some(b.map_err(|e| anyhow!("--background-texture: {e}"))?)
+                }
+                None => None,
+            },
             key_light: self.key_light.clamp(0.0, 1.0),
             plt_colors: self.plt_colors.as_deref().map(plt_colors).transpose()?,
             casters: self.casters,
@@ -1031,6 +1056,8 @@ fn textures(lib: &Library, m: &Model) -> (BTreeSet<String>, Vec<String>) {
 mod tests {
     use clap::Parser;
 
+    use mgv_library::Library;
+
     use super::{Cli, Cmd, plt_colors, textures};
 
     /// A door: a mesh with a 3D tool's default material, one with a
@@ -1125,7 +1152,7 @@ mod tests {
         let shot = |args: &[&str]| {
             let cli = Cli::try_parse_from(args).unwrap();
             let Cmd::Render { shot, .. } = &cli.cmd else { panic!("not render") };
-            shot.to_shot().unwrap().game_shaders
+            shot.to_shot(&Library::open(None).unwrap()).unwrap().game_shaders
         };
         assert!(shot(&["mgv", "render", "plc_a01"]));
         assert!(!shot(&["mgv", "render", "plc_a01", "--no-game-shaders"]));
@@ -1150,9 +1177,41 @@ mod tests {
         ])
         .unwrap();
         let Cmd::Clip { duration, shot, frames, .. } = &cli.cmd else { panic!("not clip") };
-        let s = shot.to_shot().unwrap();
+        let s = shot.to_shot(&Library::open(None).unwrap()).unwrap();
         assert_eq!(((duration * s.fps).round() as usize, shot.vfx.as_slice()), (24, &[10752][..]));
         assert_eq!(frames.as_deref(), Some(std::path::Path::new("out")));
+    }
+
+    /// `--background-texture` reads a file (or a texture by name) and
+    /// `--background-fit` how it fills the picture; one not found fails.
+    #[test]
+    fn a_background_texture_s_arguments() {
+        let lib = Library::open(None).unwrap();
+        let dir = std::env::temp_dir().join(format!("mgv-bg-args-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("stone.tga");
+        // (An uncompressed 32-bit TGA, 2 by 1: red, blue; stored BGRA.)
+        let mut tga = vec![0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 32, 8];
+        tga.extend([0, 0, 255, 255, 255, 0, 0, 255]);
+        std::fs::write(&file, tga).unwrap();
+        let shot = |extra: &[&str]| {
+            let mut args = vec!["mgv", "render", "plc_a01"];
+            args.extend(extra);
+            let cli = Cli::try_parse_from(args).unwrap();
+            let Cmd::Render { shot, .. } = &cli.cmd else { panic!("not render") };
+            shot.to_shot(&lib)
+        };
+        let f = file.to_str().unwrap();
+        let b = shot(&["--background-texture", f, "--background-fit", "tile"]).unwrap();
+        let b = b.backdrop.unwrap();
+        assert_eq!((b.image.width, b.image.height, b.fit), (2, 1, mgv_stage::Fit::Tile));
+        assert_eq!(&b.image.data[..4], &[255, 0, 0, 255]);
+        let b = shot(&["--background-texture", f]).unwrap().backdrop.unwrap();
+        assert_eq!(b.fit, mgv_stage::Fit::Stretch, "stretched by default");
+        assert!(shot(&[]).unwrap().backdrop.is_none());
+        let e = shot(&["--background-texture", "no_such_tex"]).unwrap_err().to_string();
+        assert!(e.starts_with("--background-texture: no_such_tex"), "{e}");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

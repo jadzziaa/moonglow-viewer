@@ -3,7 +3,7 @@ type: Manual Page
 title: The window
 description: The window's shell (Top Bar, Left, Right and Bottom Docks, editor area, Status Bar), how it gives way in small and wide windows, its panels and the keys.
 tags: [manual, panels, keys]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T16:18:39Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T05:46:30Z }
 ---
 
 # The window
@@ -108,6 +108,17 @@ The panels:
   toolset's thumbnails and galleries draw none.
   **Model lights** lights the scene with the model's own light nodes; the
   swatch at the header's end picks the background's color.
+  The swatch's popover also has a **Texture** row, to show a picture
+  behind the model in place of the color. Type the name of a texture of
+  the game or a hak, or the path of a file, and click **Show** (or press
+  Enter). Or click **Open File…** to choose a TGA, DDS, or PNG file.
+  **Stretch** stretches the texture over the whole view. **Tile** repeats
+  it at its own size. **Clear** shows the color again. The model's
+  shadow shows on the texture, and the ground stays unseen. While a
+  texture shows, half of the swatch shows the texture's mean color. If
+  the viewer cannot read the texture, the Log says why. The texture
+  stays when you open another model or change the lighting, until you
+  close the viewer.
   Click a part of the model to select its node.
 - **ASCII**: the model's text (see [Editing models](03-editing-models.md)).
 - **Texture**: textures you open. Its header holds the channels to show

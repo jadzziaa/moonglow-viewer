@@ -8,7 +8,7 @@
 use glam::{Mat4, Vec3, Vec4};
 use mgv_stage::camera::View;
 use mgv_stage::overlay::Overlay;
-use mgv_stage::{Stage, Viewport};
+use mgv_stage::{Backdrop, Fit, Stage, Viewport};
 
 use mg_uikit::TokensExt;
 
@@ -19,9 +19,17 @@ pub struct Gfx {
     pub render_state: egui_wgpu::RenderState,
     pub stage: Stage,
     pub viewport: Viewport,
-    texture: Option<(egui::TextureId, (u32, u32))>,
+    /// The view's picture as the window knows it, its size, and whether
+    /// it is the stage over a backdrop (another texture).
+    texture: Option<(egui::TextureId, (u32, u32), bool)>,
     /// A frame is asked for when the game's programs are ready (set once).
     waker: bool,
+    /// The picture behind the stage in place of the background color.
+    pub backdrop: Option<Backdrop>,
+    /// The Background popover's Texture field, and how the texture fills
+    /// the view.
+    pub backdrop_field: String,
+    pub backdrop_fit: Fit,
 }
 
 impl std::fmt::Debug for Gfx {
@@ -34,7 +42,16 @@ impl Gfx {
     pub fn new(render_state: egui_wgpu::RenderState) -> Gfx {
         let gpu = mg_render::Gpu::new(render_state.device.clone(), render_state.queue.clone());
         let viewport = Viewport::new(&gpu);
-        Gfx { render_state, stage: Stage::new(gpu), viewport, texture: None, waker: false }
+        Gfx {
+            render_state,
+            stage: Stage::new(gpu),
+            viewport,
+            texture: None,
+            waker: false,
+            backdrop: None,
+            backdrop_field: String::new(),
+            backdrop_fit: Fit::Stretch,
+        }
     }
 }
 
@@ -84,7 +101,6 @@ pub fn ui(app: &mut Viewer, ui: &mut egui::Ui) {
 
     let camera = app.camera.camera();
     g.stage.casters = app.settings.overlays.casters;
-    let scene = g.stage.scene(camera.view());
     let gpu = g.stage.gpu().clone();
     // (Drawn again and again: the game's programs are compiled while the
     // frames go on, Moonglow's shader drawing until they are ready.)
@@ -96,13 +112,6 @@ pub fn ui(app: &mut Viewer, ui: &mut egui::Ui) {
     let renderer = g.viewport.renderer();
     renderer.game_shaders = app.settings.game_shaders();
     renderer.game_background = true;
-    g.viewport.draw(&gpu, app.lib.resman(), &scene, &camera, px);
-    // A program of the game's that reads the clock (wind, flowing water)
-    // moves by itself: drawn again while the scene plays.
-    let drawn = &g.viewport.renderer().drawn;
-    if drawn.timed > 0 && g.stage.playing() {
-        ui.ctx().request_repaint_after(std::time::Duration::from_secs_f32(1.0 / 30.0));
-    }
     let mut overlay = Overlay::default();
     if app.settings.show_grid {
         grid(&mut overlay, app.camera.distance);
@@ -134,27 +143,47 @@ pub fn ui(app: &mut Viewer, ui: &mut egui::Ui) {
     if let Some(sel) = app.selection {
         selected_box(&mut overlay, &g.stage, sel, select);
     }
-    g.viewport.draw_overlay(&gpu, &overlay, &camera);
-    let targets = g.viewport.current().expect("drawn above");
+    match &g.backdrop {
+        // (Over a picture: drawn on black and on mid-gray, the overlays in
+        // both, and put over it: `mgv_stage::backdrop`.)
+        Some(b) => {
+            let stage = &g.stage;
+            let on = |bg: [f32; 3]| stage.scene_on(camera.view(), bg);
+            g.viewport.draw_over(&gpu, app.lib.resman(), &on, &camera, px, b, Some(&overlay));
+        }
+        None => {
+            let scene = g.stage.scene(camera.view());
+            g.viewport.draw(&gpu, app.lib.resman(), &scene, &camera, px);
+            g.viewport.draw_overlay(&gpu, &overlay, &camera);
+        }
+    }
+    // A program of the game's that reads the clock (wind, flowing water)
+    // moves by itself: drawn again while the scene plays.
+    let drawn = &g.viewport.renderer().drawn;
+    if drawn.timed > 0 && g.stage.playing() {
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs_f32(1.0 / 30.0));
+    }
+    let over = g.backdrop.is_some();
+    let (_, shown) = g.viewport.shown().expect("drawn above");
     let id = match g.texture {
-        Some((id, s)) if s == px => id,
-        Some((id, _)) => {
+        Some((id, s, o)) if s == px && o == over => id,
+        Some((id, ..)) => {
             g.render_state.renderer.write().update_egui_texture_from_wgpu_texture(
                 &gpu.device,
-                &targets.color_view,
+                shown,
                 wgpu::FilterMode::Linear,
                 id,
             );
-            g.texture = Some((id, px));
+            g.texture = Some((id, px, over));
             id
         }
         None => {
             let id = g.render_state.renderer.write().register_native_texture(
                 &gpu.device,
-                &targets.color_view,
+                shown,
                 wgpu::FilterMode::Linear,
             );
-            g.texture = Some((id, px));
+            g.texture = Some((id, px, over));
             id
         }
     };
@@ -266,7 +295,16 @@ fn toolbar(app: &mut Viewer, ui: &mut egui::Ui) {
     let mut no_gpu_lights = false;
     let has_gpu = app.gfx.is_some();
     let (lights, mut bg) = match &mut app.gfx {
-        Some(g) => (&mut g.stage.model_lights, Some(g.stage.lighting.background)),
+        Some(g) => (
+            &mut g.stage.model_lights,
+            Some(BackgroundEdit {
+                color: g.stage.lighting.background,
+                field: g.backdrop_field.clone(),
+                fit: g.backdrop_fit,
+                texture: g.backdrop.as_ref().map(|b| (b.name.clone(), mean(&b.image))),
+                ask: None,
+            }),
+        ),
         None => (&mut no_gpu_lights, None),
     };
     let mut view: Option<View> = None;
@@ -342,13 +380,67 @@ fn toolbar(app: &mut Viewer, ui: &mut egui::Ui) {
         app.settings.model_shadows = Some(shadow);
     }
     if let (Some(g), Some(bg)) = (&mut app.gfx, bg) {
-        g.stage.lighting.background = bg;
+        g.stage.lighting.background = bg.color;
+        g.backdrop_field = bg.field;
+        if g.backdrop_fit != bg.fit {
+            g.backdrop_fit = bg.fit;
+            if let Some(b) = &mut g.backdrop {
+                b.fit = bg.fit;
+            }
+        }
+        match bg.ask {
+            Some(Ask::Apply) => {
+                app.actions.push(Action::SetBackdrop(Some(g.backdrop_field.clone())))
+            }
+            Some(Ask::File) => app.actions.push(Action::BackdropFileDialog),
+            Some(Ask::Clear) => app.actions.push(Action::SetBackdrop(None)),
+            None => {}
+        }
     }
 }
 
+/// What the Background popover edits: the color, and the texture shown
+/// in its place (its name and mean color, for the swatch), the field
+/// that names one and how it fills the view; what was asked of it.
+struct BackgroundEdit {
+    color: [f32; 3],
+    field: String,
+    fit: Fit,
+    texture: Option<(String, egui::Color32)>,
+    ask: Option<Ask>,
+}
+
+/// What the popover's Texture row asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Ask {
+    /// Show the texture the field names.
+    Apply,
+    /// Choose a file for it.
+    File,
+    /// Back to the color.
+    Clear,
+}
+
+/// A picture's mean color (gamma space).
+fn mean(img: &mg_image::Rgba) -> egui::Color32 {
+    let n = (img.data.len() / 4).max(1) as u64;
+    let mut sum = [0u64; 3];
+    for p in img.data.as_chunks::<4>().0 {
+        for c in 0..3 {
+            sum[c] += u64::from(p[c]);
+        }
+    }
+    let [r, g, b] = sum.map(|s| (s / n) as u8);
+    egui::Color32::from_rgb(r, g, b)
+}
+
 /// The background's color as the kit's swatch button (the mock's
-/// `.swatch`), named "Background", and egui's color picker hung from it.
-fn background_swatch(ui: &mut egui::Ui, bg: &mut [f32; 3]) {
+/// `.swatch`), named "Background", and egui's color picker hung from it,
+/// with the Texture row under it: a texture of the load order or a picture
+/// file in place of the color, stretched or tiled. With a texture shown
+/// the swatch shows its mean color, split by a diagonal.
+fn background_swatch(ui: &mut egui::Ui, edit: &mut BackgroundEdit) {
+    let bg = &mut edit.color;
     let t = ui.tokens();
     let side = mg_uikit::metrics::ICON_BUTTON;
     let (rect, response) = ui.allocate_exact_size(egui::vec2(side, side), egui::Sense::click());
@@ -359,17 +451,52 @@ fn background_swatch(ui: &mut egui::Ui, bg: &mut [f32; 3]) {
     let color: egui::Color32 = egui::Rgba::from_rgb(bg[0], bg[1], bg[2]).into();
     let look =
         mg_uikit::SwatchLook { hovered: response.hovered(), open, focused: response.has_focus() };
+    let texture = edit.texture.clone();
     mg_uikit::paint_swatch_button(ui.painter(), &t, rect, look, |p, inner| {
         p.rect_filled(inner, 0.0, color);
+        if let Some((_, mean)) = &texture {
+            let corners = vec![inner.right_top(), inner.right_bottom(), inner.left_bottom()];
+            p.add(egui::Shape::convex_polygon(corners, *mean, egui::Stroke::NONE));
+        }
     });
-    let response = response.on_hover_text("Background");
-    let _ = response;
+    let tip = match &texture {
+        Some((name, _)) => format!("Background: {name}"),
+        None => "Background".into(),
+    };
+    let _ = response.on_hover_text(tip);
     popup.show(|ui| {
         let mut c = color;
         if egui::color_picker::color_picker_color32(ui, &mut c, egui::color_picker::Alpha::Opaque) {
             let r = egui::Rgba::from(c);
             *bg = [r.r(), r.g(), r.b()];
         }
+        ui.separator();
+        ui.label(egui::RichText::new("Texture").strong());
+        ui.horizontal(|ui| {
+            let field = egui::TextEdit::singleline(&mut edit.field)
+                .hint_text("Texture name or file")
+                .desired_width(170.0);
+            let r = ui.add(field).on_hover_text("A texture of the game or a hak, or a file's path");
+            if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                edit.ask = Some(Ask::Apply);
+            }
+            if ui.button("Show").on_hover_text("Show this texture behind the model").clicked() {
+                edit.ask = Some(Ask::Apply);
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.radio_value(&mut edit.fit, Fit::Stretch, "Stretch")
+                .on_hover_text("Stretch the texture over the whole view");
+            ui.radio_value(&mut edit.fit, Fit::Tile, "Tile")
+                .on_hover_text("Repeat the texture at its own size");
+            if ui.button("Open File…").on_hover_text("Choose a TGA, DDS or PNG file").clicked() {
+                edit.ask = Some(Ask::File);
+            }
+            let clear = ui.add_enabled(texture.is_some(), egui::Button::new("Clear"));
+            if clear.on_hover_text("Show the color again").clicked() {
+                edit.ask = Some(Ask::Clear);
+            }
+        });
     });
 }
 
