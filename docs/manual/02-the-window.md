@@ -3,7 +3,7 @@ type: Manual Page
 title: The window
 description: The window's shell (Top Bar, Left, Right and Bottom Docks, editor area, Status Bar), how it gives way in small and wide windows, its panels and the keys.
 tags: [manual, panels, keys]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T05:46:30Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T05:59:07Z }
 ---
 
 # The window
@@ -108,6 +108,10 @@ The panels:
   toolset's thumbnails and galleries draw none.
   **Model lights** lights the scene with the model's own light nodes; the
   swatch at the header's end picks the background's color.
+  Under the color picker, **Key color** has three buttons: **Green**,
+  **Blue**, and **Magenta**. One click makes the background that pure
+  color, to cut the model out by color in another program, and removes
+  a texture that shows.
   The swatch's popover also has a **Texture** row, to show a picture
   behind the model in place of the color. Type the name of a texture of
   the game or a hak, or the path of a file, and click **Show** (or press

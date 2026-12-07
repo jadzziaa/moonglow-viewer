@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T05:46:30Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T05:59:07Z }
 ---
 
 # Moonglow Viewer: Plan
@@ -1752,3 +1752,36 @@ the picture); `app.rs`'s `a_background_texture_from_the_popover`
 (Open File, Tile, a name not found in the Log, Clear); the command
 line's `a_background_texture_s_arguments`; `screens.rs`'s
 `background_texture` (by hand).
+
+### 10.19 Pictures with transparency and key colors (V6, 0.8, 2026-12-07)
+
+The owner's ruling TR-V6 A: a transparent PNG, and one-click key colors
+(green, blue, magenta). Built on §10.18's two drawings, with no toolset
+change: with nothing under the stage (`backdrop::Under::Nothing`,
+`Shot::transparent`, `mgv --transparent`), the pass writes each pixel's
+coverage as its alpha and the drawing on black divided by it as its color
+(alpha not multiplied in, as PNG keeps it). The renderer's clear stays
+opaque: its blending already gives coverage through the two drawings, and
+changing every pipeline's alpha (the game's programs included, each held
+to the client's pictures) would have touched every toolset picture.
+
+Light added where nothing covers (a fire's glow in the air, the same on
+black and on gray) has no coverage, so it takes an alpha as high as its
+brightest channel: laid over black it is exactly the drawing on black;
+over another color it covers that color as much as it is bright rather
+than adding to it, which a PNG's alpha cannot say. The ground is unseen
+and its shadow a transparent black. Animated PNGs (turntables, clips)
+replace each frame whole, so transparent frames do not pile up.
+
+Key colors: pure green, blue, and magenta (`backdrop::KEY_COLORS`), by
+name to `--background` and as three buttons under the Background
+popover's color picker (one click: the color, and the texture taken away).
+The ground is drawn in the background's color, so a key color shows
+under the model and its shadow darkens it, as a key color must.
+
+Tests: `backdrop::tests`'s `transparency_from_black_and_gray`;
+`stage.rs`'s `a_transparent_picture` (every pixel against the
+arithmetic, laid over black back to the drawing on black, the same bytes
+twice) and `a_transparent_fire_keeps_its_glow_and_its_shadow`
+(`plc_campfr`); `app.rs`'s `key_colors_from_the_popover`; the command
+line's `transparency_and_key_colors`.

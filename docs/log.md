@@ -1,6 +1,7 @@
 # Update log
 
 ## 2026-12-07
+* **Feature**: [The plan](PLAN.md) §10.19, [the window](manual/02-the-window.md), and [the command line](manual/05-command-line.md): pictures with transparency (`--transparent`: the coverage from the two drawings as alpha, a glow as opaque as it is bright, the shadow a transparent black) and one-click key colors (green, blue, and magenta, by name to `--background` and as buttons in the Background popover) (V6, for 0.8).
 * **Feature**: [The plan](PLAN.md) §10.18, [the window](manual/02-the-window.md), and [the command line](manual/05-command-line.md): a texture behind the model in place of the background color (V3, for 0.8): a texture of the load order or a TGA, DDS, or PNG file, stretched or tiled; `--background-texture` and `--background-fit`, and the Background popover's Texture row. The stage is drawn on black and on mid-gray and put over the texture by its coverage, with no change to the toolset.
 
 ## 2026-12-06

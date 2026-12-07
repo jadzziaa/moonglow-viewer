@@ -30,6 +30,11 @@ pub struct Shot {
     /// A picture behind the stage in place of the background color
     /// ([`crate::backdrop`]).
     pub backdrop: Option<crate::Backdrop>,
+    /// A picture with transparency: nothing under the model, which covers
+    /// what it draws over by its coverage (smoothed edges, see-through
+    /// parts and the ground's shadow partly), the ground itself unseen
+    /// ([`crate::backdrop::transparent`]). It goes before a backdrop.
+    pub transparent: bool,
     /// A light at the camera, so the sides in view are lit whatever the
     /// sun's direction (a mesh with no ambient colour is black out of the
     /// sun): its linear strength, 0 (none) to 1. About 0.3 is as strong as
@@ -64,6 +69,7 @@ impl Default for Shot {
             zoom: 1.0,
             background: None,
             backdrop: None,
+            transparent: false,
             key_light: 0.0,
             plt_colors: None,
             casters: false,
@@ -225,8 +231,14 @@ fn draw(
     let renderer = viewport.renderer();
     renderer.game_shaders = shot.game_shaders;
     renderer.game_background = !wait;
-    match &shot.backdrop {
-        Some(b) => viewport.draw_over(stage.gpu(), lib.resman(), &on, &camera, shot.size, b, None),
+    use crate::backdrop::Under;
+    let under = match &shot.backdrop {
+        _ if shot.transparent => Some(Under::Nothing),
+        Some(b) => Some(Under::Picture(b)),
+        None => None,
+    };
+    match under {
+        Some(u) => viewport.draw_over(stage.gpu(), lib.resman(), &on, &camera, shot.size, u, None),
         None => {
             let scene = on(shot.background.unwrap_or(stage.lighting.background));
             viewport.draw(stage.gpu(), lib.resman(), &scene, &camera, shot.size);

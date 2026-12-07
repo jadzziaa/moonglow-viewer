@@ -14,6 +14,13 @@
 //! picture`: edges smoothed by multisampling, see-through meshes, added
 //! light (an effect's glow) and the shadow on the ground all show over it
 //! as they would over a color, with no change to the renderer.
+//!
+//! With nothing under it ([`Under::Nothing`]) the same two drawings give a
+//! picture with transparency: the coverage is its alpha, and the color the
+//! drawing on black divided by it. Light added where nothing covers (a
+//! glow in the air) has no coverage, so it takes an alpha as high as its
+//! brightest channel: over black it is the same as drawn, and over another
+//! color it lays its light over it rather than adding it.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -57,6 +64,21 @@ impl std::fmt::Debug for Backdrop {
             .field("digest", &format_args!("{:016x}", self.digest))
             .finish()
     }
+}
+
+/// The key colors a background can be for cutting the model out by color
+/// (chroma key) in another program: pure green, blue and magenta, which
+/// the game's textures seldom use.
+pub const KEY_COLORS: [(&str, [f32; 3]); 3] =
+    [("Green", [0.0, 1.0, 0.0]), ("Blue", [0.0, 0.0, 1.0]), ("Magenta", [1.0, 0.0, 1.0])];
+
+/// What goes under the stage drawn on black and on mid-gray.
+#[derive(Debug, Clone, Copy)]
+pub enum Under<'a> {
+    /// A picture.
+    Picture(&'a Backdrop),
+    /// Nothing: the picture made has transparency.
+    Nothing,
 }
 
 /// The colors the stage is drawn on for its coverage: black, then
@@ -138,6 +160,21 @@ pub fn coverage(black: [u8; 3], gray: [u8; 3]) -> f32 {
     (1.0 - gap / GRAY).clamp(0.0, 1.0)
 }
 
+/// A pixel with transparency from the stage drawn on black and on mid-gray
+/// (alpha not multiplied in): what [`Layers`] does with nothing under the
+/// stage, for one pixel of 8-bit values.
+pub fn transparent(black: [u8; 3], gray: [u8; 3]) -> [u8; 4] {
+    let f = |v: u8| f32::from(v) / 255.0;
+    let lit = black.iter().map(|&v| f(v)).fold(0.0, f32::max);
+    let alpha = coverage(black, gray).max(lit);
+    let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    if alpha <= 0.0 {
+        return [0; 4];
+    }
+    let [r, g, b] = black.map(|v| q(f(v) / alpha));
+    [r, g, b, q(alpha)]
+}
+
 /// Each pixel's color from the stage drawn on black and on mid-gray, the
 /// picture under it: what [`Layers`] does on the GPU, for one pixel of
 /// 8-bit values (a test's reference).
@@ -151,7 +188,7 @@ pub fn over(black: [u8; 3], gray: [u8; 3], picture: [u8; 3]) -> [u8; 3] {
 }
 
 const SHADER: &str = r"
-struct Params { size: vec2<f32>, tile: u32, _pad: u32 }
+struct Params { size: vec2<f32>, tile: u32, nothing: u32 }
 @group(0) @binding(0) var on_black: texture_2d<f32>;
 @group(0) @binding(1) var on_gray: texture_2d<f32>;
 @group(0) @binding(2) var picture: texture_2d<f32>;
@@ -168,6 +205,13 @@ struct Params { size: vec2<f32>, tile: u32, _pad: u32 }
     let b = textureLoad(on_black, p, 0).rgb;
     let g = textureLoad(on_gray, p, 0).rgb - b;
     let coverage = clamp(1.0 - max(g.r, max(g.g, g.b)) / (128.0 / 255.0), 0.0, 1.0);
+    if params.nothing != 0u {
+        let alpha = max(coverage, max(b.r, max(b.g, b.b)));
+        if alpha <= 0.0 {
+            return vec4<f32>(0.0);
+        }
+        return vec4<f32>(b / alpha, alpha);
+    }
     var under: vec3<f32>;
     if params.tile != 0u {
         let n = vec2<i32>(textureDimensions(picture));
@@ -184,7 +228,7 @@ struct Params { size: vec2<f32>, tile: u32, _pad: u32 }
 struct Params {
     size: [f32; 2],
     tile: u32,
-    _pad: u32,
+    nothing: u32,
 }
 
 /// The textures of a view's size: the drawing on black kept, and the
@@ -207,6 +251,8 @@ pub(crate) struct Layers {
     sized: Option<Sized>,
     /// The picture as uploaded, and the picture it was made from.
     picture: Option<(Arc<Rgba>, wgpu::TextureView)>,
+    /// A texel bound for the picture when nothing is under the stage.
+    none: wgpu::TextureView,
 }
 
 impl Layers {
@@ -286,7 +332,18 @@ impl Layers {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        Layers { pipeline, layout, sampler, sized: None, picture: None }
+        let none = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("backdrop none"),
+            size: extent((1, 1)),
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let none = none.create_view(&Default::default());
+        Layers { pipeline, layout, sampler, sized: None, picture: None, none }
     }
 
     /// Keeps the drawing on black (`color`, the targets' resolved color),
@@ -302,18 +359,24 @@ impl Layers {
         gpu.submit([encoder.finish()]);
     }
 
-    /// The stage over `backdrop`, from the drawing on black kept and the
-    /// drawing on gray in `gray` (the targets' resolved color view).
+    /// The stage over what is `under` it, from the drawing on black kept
+    /// and the drawing on gray in `gray` (the targets' resolved color
+    /// view).
     pub(crate) fn compose(
         &mut self,
         gpu: &Gpu,
         gray: &wgpu::TextureView,
-        backdrop: &Backdrop,
+        under: Under,
         size: (u32, u32),
     ) {
         let device = &gpu.device;
-        let fresh = self.picture.as_ref().is_none_or(|(p, _)| !Arc::ptr_eq(p, &backdrop.image));
-        if fresh {
+        let backdrop = match under {
+            Under::Picture(b) => Some(b),
+            Under::Nothing => None,
+        };
+        let fresh = backdrop
+            .is_some_and(|b| self.picture.as_ref().is_none_or(|(p, _)| !Arc::ptr_eq(p, &b.image)));
+        if let (true, Some(backdrop)) = (fresh, backdrop) {
             let img = &backdrop.image;
             let texture = device.create_texture_with_data(
                 &gpu.queue,
@@ -334,8 +397,8 @@ impl Layers {
         }
         let params = Params {
             size: [size.0 as f32, size.1 as f32],
-            tile: u32::from(backdrop.fit == Fit::Tile),
-            _pad: 0,
+            tile: u32::from(backdrop.is_some_and(|b| b.fit == Fit::Tile)),
+            nothing: u32::from(backdrop.is_none()),
         };
         let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("backdrop"),
@@ -343,7 +406,11 @@ impl Layers {
             usage: wgpu::BufferUsages::UNIFORM,
         });
         self.sized(gpu, size);
-        let (Some(sized), Some((_, picture))) = (&self.sized, &self.picture) else { return };
+        let Some(sized) = &self.sized else { return };
+        let picture = match (backdrop, &self.picture) {
+            (Some(_), Some((_, p))) => p,
+            _ => &self.none,
+        };
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("backdrop"),
             layout: &self.layout,
@@ -439,6 +506,16 @@ mod tests {
         assert_eq!(over([50, 40, 0], [178, 168, 128], [100, 100, 100]), [150, 140, 100]);
         // A glow cut off at white on the gray: its least cut channel.
         assert_eq!(over([200, 100, 0], [255, 228, 128], [100, 100, 100]), [255, 200, 100]);
+    }
+
+    #[test]
+    fn transparency_from_black_and_gray() {
+        // Covered whole, not at all, half.
+        assert_eq!(transparent([10, 20, 30], [10, 20, 30]), [10, 20, 30, 255]);
+        assert_eq!(transparent([0, 0, 0], [128, 128, 128]), [0; 4]);
+        assert_eq!(transparent([100, 0, 0], [164, 64, 64]), [200, 0, 0, 128]);
+        // A glow where nothing covers: as bright as drawn over black.
+        assert_eq!(transparent([200, 100, 0], [255, 228, 128]), [255, 128, 0, 200]);
     }
 
     #[test]

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use mg_image::Rgba;
 use mg_render::{Assets, Camera, Gpu, Renderer, Scene, Targets};
 
-use crate::backdrop::{Backdrop, Layers, ON_BLACK, ON_GRAY};
+use crate::backdrop::{Layers, ON_BLACK, ON_GRAY, Under};
 use crate::overlay::{Overlay, OverlayPass};
 
 /// The colour format the viewer draws in. The renderer writes gamma-space
@@ -131,9 +131,10 @@ impl Viewport {
         t
     }
 
-    /// Draws the stage over `backdrop` (`crate::backdrop`): the scene
-    /// `on` gives for a background color drawn on black and on mid-gray,
-    /// each with `overlay` over it, and the two put over the picture.
+    /// Draws the stage over what is `under` it (`crate::backdrop`): the
+    /// scene `on` gives for a background color drawn on black and on
+    /// mid-gray, each with `overlay` over it, and the two put over a
+    /// picture, or over nothing (a picture with transparency).
     /// [`Viewport::shown`] is then that picture.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_over(
@@ -143,7 +144,7 @@ impl Viewport {
         on: &dyn Fn([f32; 3]) -> Scene,
         camera: &Camera,
         size: (u32, u32),
-        backdrop: &Backdrop,
+        under: Under,
         overlay: Option<&Overlay>,
     ) {
         for bg in [ON_BLACK, ON_GRAY] {
@@ -157,7 +158,7 @@ impl Viewport {
             if bg == ON_BLACK {
                 layers.keep_black(gpu, &t.color, t.size);
             } else {
-                layers.compose(gpu, &t.color_view, backdrop, t.size);
+                layers.compose(gpu, &t.color_view, under, t.size);
             }
         }
         self.over = true;

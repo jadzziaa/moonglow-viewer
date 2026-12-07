@@ -221,13 +221,19 @@ struct ShotArgs {
     /// Camera distance as a multiple of the framed distance.
     #[arg(long, default_value_t = 1.0)]
     zoom: f32,
-    /// Background color, R,G,B in 0–1 (gamma space).
+    /// Background color: R,G,B in 0–1 (gamma space), or a key color for
+    /// cutting the model out by color: green, blue or magenta.
     #[arg(long)]
     background: Option<String>,
     /// A picture behind the model in place of the background color: a
     /// texture of the load order by name, or a TGA, DDS or PNG file.
-    #[arg(long, value_name = "NAME_OR_FILE")]
+    #[arg(long, value_name = "NAME_OR_FILE", conflicts_with = "transparent")]
     background_texture: Option<String>,
+    /// A picture with transparency: nothing behind the model, its smooth
+    /// edges and see-through parts partly transparent, the ground's shadow
+    /// a transparent black.
+    #[arg(long)]
+    transparent: bool,
     /// How the background texture fills the picture: stretched over it,
     /// or tiled at the texture's own size.
     #[arg(long, value_enum, default_value_t = FitArg::Stretch)]
@@ -759,9 +765,18 @@ impl ShotArgs {
             .ok_or_else(|| anyhow!("--size: WIDTHxHEIGHT, each 1 to 8192"))?;
         let background = match &self.background {
             Some(s) => {
-                let v: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
-                let [r, g, b] = v[..] else { bail!("--background: R,G,B") };
-                Some([r, g, b])
+                let key = mgv_stage::backdrop::KEY_COLORS
+                    .iter()
+                    .find(|(n, _)| n.eq_ignore_ascii_case(s.trim()));
+                if let Some((_, c)) = key {
+                    Some(*c)
+                } else {
+                    let v: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                    let [r, g, b] = v[..] else {
+                        bail!("--background: R,G,B, or green, blue or magenta")
+                    };
+                    Some([r, g, b])
+                }
             }
             None => None,
         };
@@ -793,6 +808,7 @@ impl ShotArgs {
                 }
                 None => None,
             },
+            transparent: self.transparent,
             key_light: self.key_light.clamp(0.0, 1.0),
             plt_colors: self.plt_colors.as_deref().map(plt_colors).transpose()?,
             casters: self.casters,
@@ -1212,6 +1228,26 @@ mod tests {
         let e = shot(&["--background-texture", "no_such_tex"]).unwrap_err().to_string();
         assert!(e.starts_with("--background-texture: no_such_tex"), "{e}");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// `--transparent` asks for a picture with transparency, and not with a
+    /// background texture; `--background` takes the key colors by name.
+    #[test]
+    fn transparency_and_key_colors() {
+        let lib = Library::open(None).unwrap();
+        let shot = |extra: &[&str]| {
+            let mut args = vec!["mgv", "render", "plc_a01"];
+            args.extend(extra);
+            let cli = Cli::try_parse_from(args)?;
+            let Cmd::Render { shot, .. } = &cli.cmd else { panic!("not render") };
+            Ok::<_, clap::Error>(shot.to_shot(&lib).unwrap())
+        };
+        assert!(shot(&["--transparent"]).unwrap().transparent);
+        assert!(!shot(&[]).unwrap().transparent);
+        assert!(shot(&["--transparent", "--background-texture", "x"]).is_err(), "one or the other");
+        assert_eq!(shot(&["--background", "Magenta"]).unwrap().background, Some([1.0, 0.0, 1.0]));
+        assert_eq!(shot(&["--background", "green"]).unwrap().background, Some([0.0, 1.0, 0.0]));
+        assert_eq!(shot(&["--background", "0,0,1"]).unwrap().background, Some([0.0, 0.0, 1.0]));
     }
 
     #[test]

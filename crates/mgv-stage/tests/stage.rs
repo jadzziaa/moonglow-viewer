@@ -1233,3 +1233,82 @@ fn the_ground_s_shadow_falls_on_a_backdrop() {
     }
     assert!(shaded > 200, "the shadow over the picture: {shaded} pixels");
 }
+
+/// A picture with transparency: each pixel the arithmetic's from the stage
+/// drawn on black and on mid-gray, transparent where nothing covers it,
+/// opaque where the model covers it whole, partly at the smoothed edges;
+/// laid back over black it is the drawing on black; the same bytes twice.
+#[test]
+fn a_transparent_picture() {
+    use mgv_stage::backdrop;
+    use mgv_stage::headless::{self, Shot};
+    let Some(gpu) = gpu() else { return };
+    let dir = scratch("transparent");
+    std::fs::write(dir.join("panel.mdl"), PANEL).unwrap();
+    let mut lib = Library::open(None).unwrap();
+    lib.open_file(&dir.join("panel.mdl")).unwrap();
+    let mut stage = Stage::new(gpu.clone());
+    stage.add_model(&lib, "panel", Mat4::IDENTITY).unwrap();
+    stage.settle(&lib, 0.0, 30.0);
+    let mut vp = Viewport::new(&gpu);
+    let shot = Shot {
+        size: (64, 48),
+        yaw: Some(-60.0),
+        pitch: Some(35.0),
+        zoom: 1.6,
+        key_light: 0.3,
+        ..Shot::default()
+    };
+    let cam = shot.camera(&stage);
+    let mut take = |s: &Shot| headless::picture(&stage, &mut vp, &lib, s, &cam);
+    let black = take(&Shot { background: Some(backdrop::ON_BLACK), ..shot.clone() });
+    let gray = take(&Shot { background: Some(backdrop::ON_GRAY), ..shot.clone() });
+    let cut = Shot { transparent: true, ..shot.clone() };
+    let img = take(&cut);
+    assert_eq!(take(&cut), img, "the same bytes twice");
+    let (mut clear, mut opaque, mut partly) = (0, 0, 0);
+    for (i, got) in img.data.as_chunks::<4>().0.iter().enumerate() {
+        let px = |m: &mg_image::Rgba| [m.data[i * 4], m.data[i * 4 + 1], m.data[i * 4 + 2]];
+        let (b, g) = (px(&black), px(&gray));
+        let want = backdrop::transparent(b, g);
+        let off = (0..4).map(|c| got[c].abs_diff(want[c])).max().unwrap();
+        assert!(off <= 1, "{i}: {got:?}, not {want:?}");
+        match got[3] {
+            0 => clear += 1,
+            255 => opaque += 1,
+            _ => partly += 1,
+        }
+        // (Over black again: the drawing on black.)
+        let back = (0..3).map(|c| {
+            let v = f32::from(got[c]) * f32::from(got[3]) / 255.0;
+            (v.round() as i32 - i32::from(b[c])).abs()
+        });
+        assert!(back.max().unwrap() <= 2, "{i}: over black {got:?}, drawn {b:?}");
+    }
+    assert!(clear > 1000 && opaque > 100 && partly > 20, "{clear} {opaque} {partly}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A campfire with transparency: its glow over nothing keeps an alpha as
+/// bright as it is, and the ground's shadow is a transparent black.
+#[test]
+fn a_transparent_fire_keeps_its_glow_and_its_shadow() {
+    use mgv_stage::headless::{self, Shot};
+    let root = mg_testkit::corpus!();
+    let Some(gpu) = gpu() else { return };
+    let mut lib = Library::open(Some(GameInstall::new(root, None, "en"))).unwrap();
+    let opened = lib.open_input("plc_campfr").unwrap();
+    let mut stage = Stage::new(gpu.clone());
+    let mut viewport = Viewport::new(&gpu);
+    mgv_stage::subject::show(&mut stage, &lib, &opened).unwrap();
+    stage.shadow = true;
+    let shot = Shot { size: (160, 160), time: 2.0, transparent: true, ..Default::default() };
+    let img = headless::still(&mut stage, &mut viewport, &lib, &shot);
+    let px = img.data.as_chunks::<4>().0;
+    let glow = px.iter().filter(|p| p[3] > 40 && p[0] > 200 && p[2] < p[0] / 2).count();
+    let shade = px.iter().filter(|p| p[..3] == [0; 3] && (20..240).contains(&p[3])).count();
+    let clear = px.iter().filter(|p| p[3] == 0).count();
+    assert!(glow > 100, "the flame's glow: {glow}");
+    assert!(shade > 50, "the shadow, a transparent black: {shade}");
+    assert!(clear > 5000, "nothing behind it: {clear}");
+}

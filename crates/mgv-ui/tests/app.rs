@@ -823,3 +823,33 @@ fn a_background_texture_from_the_popover() {
     assert!((0..3).all(|i| got[i].abs_diff(want[i]) <= 1), "the color again: {got:?}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// The Background popover's key colors: one click sets pure green, blue
+/// or magenta, and takes a texture shown away.
+#[test]
+fn key_colors_from_the_popover() {
+    let dir = scratch("key-colors");
+    let model = dir.join("tri.mdl");
+    std::fs::write(&model, MODEL).unwrap();
+    let picture = dir.join("green.tga");
+    let mut tga = vec![0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 32, 8];
+    tga.extend([30, 200, 10, 255].repeat(4));
+    std::fs::write(&picture, tga).unwrap();
+    let Some(mut h) = harness(false, Box::new(Answer(None))) else { return };
+    h.state_mut().actions.push(Action::Open(model));
+    h.state_mut().actions.push(Action::SetBackdrop(Some(picture.display().to_string())));
+    h.run_steps(3);
+    assert!(h.state().gfx.as_ref().unwrap().backdrop.is_some());
+    h.get_by_label(mgv_ui::view3d::HEADER).get_by_label("Background").click();
+    h.run_steps(2);
+    for (name, color) in
+        [("Magenta", [1.0, 0.0, 1.0]), ("Blue", [0.0, 0.0, 1.0]), ("Green", [0.0, 1.0, 0.0])]
+    {
+        h.get_by_label(name).click();
+        h.run_steps(3);
+        let g = h.state().gfx.as_ref().unwrap();
+        assert_eq!(g.stage.lighting.background, color, "{name}");
+        assert!(g.backdrop.is_none(), "{name}: the texture taken away");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}

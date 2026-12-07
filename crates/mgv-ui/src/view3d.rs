@@ -149,7 +149,8 @@ pub fn ui(app: &mut Viewer, ui: &mut egui::Ui) {
         Some(b) => {
             let stage = &g.stage;
             let on = |bg: [f32; 3]| stage.scene_on(camera.view(), bg);
-            g.viewport.draw_over(&gpu, app.lib.resman(), &on, &camera, px, b, Some(&overlay));
+            let under = mgv_stage::backdrop::Under::Picture(b);
+            g.viewport.draw_over(&gpu, app.lib.resman(), &on, &camera, px, under, Some(&overlay));
         }
         None => {
             let scene = g.stage.scene(camera.view());
@@ -436,11 +437,12 @@ fn mean(img: &mg_image::Rgba) -> egui::Color32 {
 
 /// The background's color as the kit's swatch button (the mock's
 /// `.swatch`), named "Background", and egui's color picker hung from it,
-/// with the Texture row under it: a texture of the load order or a picture
+/// the key colors under it (one click each: pure green, blue or magenta,
+/// the texture cleared), and the Texture row: a texture of the load order or a picture
 /// file in place of the color, stretched or tiled. With a texture shown
 /// the swatch shows its mean color, split by a diagonal.
 fn background_swatch(ui: &mut egui::Ui, edit: &mut BackgroundEdit) {
-    let bg = &mut edit.color;
+    let bg = edit.color;
     let t = ui.tokens();
     let side = mg_uikit::metrics::ICON_BUTTON;
     let (rect, response) = ui.allocate_exact_size(egui::vec2(side, side), egui::Sense::click());
@@ -468,8 +470,20 @@ fn background_swatch(ui: &mut egui::Ui, edit: &mut BackgroundEdit) {
         let mut c = color;
         if egui::color_picker::color_picker_color32(ui, &mut c, egui::color_picker::Alpha::Opaque) {
             let r = egui::Rgba::from(c);
-            *bg = [r.r(), r.g(), r.b()];
+            edit.color = [r.r(), r.g(), r.b()];
         }
+        ui.horizontal(|ui| {
+            ui.label("Key color");
+            for (name, c) in mgv_stage::backdrop::KEY_COLORS {
+                let tip = format!("Pure {}, to cut the model out by color", name.to_lowercase());
+                if ui.button(name).on_hover_text(tip).clicked() {
+                    edit.color = c;
+                    if texture.is_some() {
+                        edit.ask = Some(Ask::Clear);
+                    }
+                }
+            }
+        });
         ui.separator();
         ui.label(egui::RichText::new("Texture").strong());
         ui.horizontal(|ui| {
