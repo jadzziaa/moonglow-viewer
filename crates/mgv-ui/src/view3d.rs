@@ -13,6 +13,7 @@ use mgv_stage::{Backdrop, Fit, Stage, Viewport};
 use mg_uikit::TokensExt;
 
 use crate::{Action, Selection, Viewer};
+use mgv_stage::sky::{SkyRow, Time};
 
 /// The window's GPU and what draws with it.
 pub struct Gfx {
@@ -30,6 +31,10 @@ pub struct Gfx {
     /// the view.
     pub backdrop_field: String,
     pub backdrop_fit: Fit,
+    /// The Background popover's sky: the skyboxes.2da row chosen, and the
+    /// time of day whose model it shows.
+    pub sky_row: Option<usize>,
+    pub sky_time: Time,
 }
 
 impl std::fmt::Debug for Gfx {
@@ -51,6 +56,8 @@ impl Gfx {
             backdrop: None,
             backdrop_field: String::new(),
             backdrop_fit: Fit::Stretch,
+            sky_row: None,
+            sky_time: Time::Day,
         }
     }
 }
@@ -99,7 +106,7 @@ pub fn ui(app: &mut Viewer, ui: &mut egui::Ui) {
     let px = ((size.x * ppp).round() as u32, (size.y * ppp).round() as u32);
     let px = (px.0.clamp(16, 8192), px.1.clamp(16, 8192));
 
-    let camera = app.camera.camera();
+    let camera = g.stage.camera(&app.camera);
     g.stage.casters = app.settings.overlays.casters;
     let gpu = g.stage.gpu().clone();
     // (Drawn again and again: the game's programs are compiled while the
@@ -295,6 +302,7 @@ fn toolbar(app: &mut Viewer, ui: &mut egui::Ui) {
     let mut shadow = app.settings.model_shadows();
     let mut no_gpu_lights = false;
     let has_gpu = app.gfx.is_some();
+    let sky = app.gfx.as_ref().and_then(|g| g.stage.sky().map(str::to_string));
     let (lights, mut bg) = match &mut app.gfx {
         Some(g) => (
             &mut g.stage.model_lights,
@@ -303,6 +311,10 @@ fn toolbar(app: &mut Viewer, ui: &mut egui::Ui) {
                 field: g.backdrop_field.clone(),
                 fit: g.backdrop_fit,
                 texture: g.backdrop.as_ref().map(|b| (b.name.clone(), mean(&b.image))),
+                sky_rows: mgv_stage::sky::rows(&app.lib),
+                sky_row: sky.as_ref().and(g.sky_row),
+                sky_time: g.sky_time,
+                sky,
                 ask: None,
             }),
         ),
@@ -394,7 +406,19 @@ fn toolbar(app: &mut Viewer, ui: &mut egui::Ui) {
                 app.actions.push(Action::SetBackdrop(Some(g.backdrop_field.clone())))
             }
             Some(Ask::File) => app.actions.push(Action::BackdropFileDialog),
-            Some(Ask::Clear) => app.actions.push(Action::SetBackdrop(None)),
+            Some(Ask::Clear) => {
+                app.actions.push(Action::SetBackdrop(None));
+                app.actions.push(Action::SetSky(None));
+            }
+            Some(Ask::Sky(row, time)) => {
+                g.sky_time = time;
+                g.sky_row = row;
+                let model = row.and_then(|r| bg.sky_rows.iter().find(|s| s.row == r)).map(|s| {
+                    // (A row without the time's model shows its first.)
+                    s.model(time).or_else(|| s.models.iter().flatten().next().map(|m| m.as_str()))
+                });
+                app.actions.push(Action::SetSky(model.flatten().map(str::to_string)));
+            }
             None => {}
         }
     }
@@ -402,23 +426,31 @@ fn toolbar(app: &mut Viewer, ui: &mut egui::Ui) {
 
 /// What the Background popover edits: the color, and the texture shown
 /// in its place (its name and mean color, for the swatch), the field
-/// that names one and how it fills the view; what was asked of it.
+/// that names one and how it fills the view; the sky about the stage
+/// (skyboxes.2da's rows, the row chosen, its time of day and the model
+/// shown); what was asked of it.
 struct BackgroundEdit {
     color: [f32; 3],
     field: String,
     fit: Fit,
     texture: Option<(String, egui::Color32)>,
+    sky_rows: Vec<SkyRow>,
+    sky_row: Option<usize>,
+    sky_time: Time,
+    sky: Option<String>,
     ask: Option<Ask>,
 }
 
-/// What the popover's Texture row asks for.
+/// What the popover's Texture and Sky rows ask for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Ask {
+    /// A skyboxes.2da row's sky (none: no sky) at a time of day.
+    Sky(Option<usize>, Time),
     /// Show the texture the field names.
     Apply,
     /// Choose a file for it.
     File,
-    /// Back to the color.
+    /// Back to the color: no texture, no sky.
     Clear,
 }
 
@@ -461,9 +493,10 @@ fn background_swatch(ui: &mut egui::Ui, edit: &mut BackgroundEdit) {
             p.add(egui::Shape::convex_polygon(corners, *mean, egui::Stroke::NONE));
         }
     });
-    let tip = match &texture {
-        Some((name, _)) => format!("Background: {name}"),
-        None => "Background".into(),
+    let tip = match (&texture, &edit.sky) {
+        (Some((name, _)), _) => format!("Background: {name}"),
+        (None, Some(sky)) => format!("Background: sky {sky}"),
+        (None, None) => "Background".into(),
     };
     let _ = response.on_hover_text(tip);
     popup.show(|ui| {
@@ -478,7 +511,7 @@ fn background_swatch(ui: &mut egui::Ui, edit: &mut BackgroundEdit) {
                 let tip = format!("Pure {}, to cut the model out by color", name.to_lowercase());
                 if ui.button(name).on_hover_text(tip).clicked() {
                     edit.color = c;
-                    if texture.is_some() {
+                    if texture.is_some() || edit.sky.is_some() {
                         edit.ask = Some(Ask::Clear);
                     }
                 }
@@ -506,11 +539,32 @@ fn background_swatch(ui: &mut egui::Ui, edit: &mut BackgroundEdit) {
             if ui.button("Open File…").on_hover_text("Choose a TGA, DDS or PNG file").clicked() {
                 edit.ask = Some(Ask::File);
             }
-            let clear = ui.add_enabled(texture.is_some(), egui::Button::new("Clear"));
+            let shown = texture.is_some() || edit.sky.is_some();
+            let clear = ui.add_enabled(shown, egui::Button::new("Clear"));
             if clear.on_hover_text("Show the color again").clicked() {
                 edit.ask = Some(Ask::Clear);
             }
         });
+        ui.separator();
+        ui.label(egui::RichText::new("Sky").strong());
+        // (One click each, as the key colors: a dropdown in the popover
+        // would close it.)
+        let (mut row, mut time) = (edit.sky_row, edit.sky_time);
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(&mut row, None, "(None)").on_hover_text("No sky");
+            for s in &edit.sky_rows {
+                let tip = format!("Row {} of skyboxes.2da", s.row);
+                ui.selectable_value(&mut row, Some(s.row), &s.label).on_hover_text(tip);
+            }
+        });
+        ui.horizontal(|ui| {
+            for t in Time::ALL {
+                ui.add_enabled_ui(row.is_some(), |ui| ui.radio_value(&mut time, t, t.name()));
+            }
+        });
+        if (row, time) != (edit.sky_row, edit.sky_time) {
+            edit.ask = Some(Ask::Sky(row, time));
+        }
     });
 }
 

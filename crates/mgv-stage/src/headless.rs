@@ -35,6 +35,10 @@ pub struct Shot {
     /// parts and the ground's shadow partly), the ground itself unseen
     /// ([`crate::backdrop::transparent`]). It goes before a backdrop.
     pub transparent: bool,
+    /// A skybox about the stage, by its model's name ([`crate::sky`]):
+    /// it covers the background, so it goes before transparency and a
+    /// backdrop.
+    pub sky: Option<String>,
     /// A light at the camera, so the sides in view are lit whatever the
     /// sun's direction (a mesh with no ambient colour is black out of the
     /// sun): its linear strength, 0 (none) to 1. About 0.3 is as strong as
@@ -70,6 +74,7 @@ impl Default for Shot {
             background: None,
             backdrop: None,
             transparent: false,
+            sky: None,
             key_light: 0.0,
             plt_colors: None,
             casters: false,
@@ -150,10 +155,21 @@ impl Shot {
     }
 }
 
+/// Readies the stage for a shot: its casters and sky as the shot asks,
+/// stepped to the shot's time from the start.
+pub fn ready(stage: &mut Stage, lib: &Library, shot: &Shot) {
+    stage.casters = shot.casters;
+    // (A sky the shot names that does not load leaves none: the command
+    // line checked it in making the shot.)
+    if stage.set_sky(lib, shot.sky.as_deref()).is_err() {
+        let _ = stage.set_sky(lib, None);
+    }
+    stage.settle(lib, shot.time, shot.fps);
+}
+
 /// Steps the stage to the shot's time (from the start) and renders it.
 pub fn still(stage: &mut Stage, viewport: &mut Viewport, lib: &Library, shot: &Shot) -> Rgba {
-    stage.casters = shot.casters;
-    stage.settle(lib, shot.time, shot.fps);
+    ready(stage, lib, shot);
     picture(stage, viewport, lib, shot, &shot.camera(stage))
 }
 
@@ -177,8 +193,7 @@ pub fn still_unwaited(
     shot: &Shot,
     as_drawn: bool,
 ) -> Option<Rgba> {
-    stage.casters = shot.casters;
-    stage.settle(lib, shot.time, shot.fps);
+    ready(stage, lib, shot);
     let cam = shot.camera(stage);
     draw(stage, viewport, lib, shot, &cam, false);
     let d = viewport.drawn();
@@ -215,7 +230,7 @@ fn draw(
     cam: &OrbitCamera,
     wait: bool,
 ) {
-    let camera = cam.camera();
+    let camera = stage.camera(cam);
     let on = |background: [f32; 3]| {
         let mut scene = stage.scene_on(camera.view(), background);
         scene.lights.extend(shot.key_light(cam));
@@ -233,6 +248,7 @@ fn draw(
     renderer.game_background = !wait;
     use crate::backdrop::Under;
     let under = match &shot.backdrop {
+        _ if stage.sky().is_some() => None,
         _ if shot.transparent => Some(Under::Nothing),
         Some(b) => Some(Under::Picture(b)),
         None => None,
@@ -256,8 +272,7 @@ pub fn turntable(
     shot: &Shot,
     frames: usize,
 ) -> Vec<Rgba> {
-    stage.casters = shot.casters;
-    stage.settle(lib, shot.time, shot.fps);
+    ready(stage, lib, shot);
     let mut cam = shot.camera_turning(stage);
     let start = cam.yaw;
     let frames = frames.max(1);
@@ -334,8 +349,7 @@ pub fn clip_points(
     framing: Framing,
     effects: &[crate::ActorId],
 ) -> Vec<Vec3> {
-    stage.casters = shot.casters;
-    stage.settle(lib, shot.time, shot.fps);
+    ready(stage, lib, shot);
     let mut points = Vec::new();
     for i in 0..frames.max(1) {
         if i > 0 {
@@ -369,8 +383,7 @@ pub fn clip(
     frames: usize,
     cam: &OrbitCamera,
 ) -> Vec<Rgba> {
-    stage.casters = shot.casters;
-    stage.settle(lib, shot.time, shot.fps);
+    ready(stage, lib, shot);
     let mut out = Vec::with_capacity(frames.max(1));
     for i in 0..frames.max(1) {
         if i > 0 {

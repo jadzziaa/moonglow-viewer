@@ -3,7 +3,7 @@ type: Manual Page
 title: The window
 description: The window's shell (Top Bar, Left, Right and Bottom Docks, editor area, Status Bar), how it gives way in small and wide windows, its panels and the keys.
 tags: [manual, panels, keys]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T05:59:07Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T06:30:58Z }
 ---
 
 # The window
@@ -123,6 +123,17 @@ The panels:
   the viewer cannot read the texture, the Log says why. The texture
   stays when you open another model or change the lighting, until you
   close the viewer.
+  The popover's **Sky** row puts a sky box around the model, as the game
+  puts one around an area. Click a row of skyboxes.2da by its name
+  (**Grass_Clear**, **Icy**, and the rows of your haks), then **Dawn**,
+  **Day**, **Dusk**, or **Night** for the sky of that time. **(None)**
+  removes the sky. The sky stays in its place while the camera turns, so
+  it turns in the view. Under the horizon, the view shows the
+  background's color, and the sky's horizon fades into it. The model's
+  shadow shows on the ground as before. A sky and a texture do not go
+  together: a sky removes the texture, and a texture removes the sky. A
+  key color and **Clear** remove the sky too. The sky stays when you open
+  another model, until you close the viewer.
   Click a part of the model to select its node.
 - **ASCII**: the model's text (see [Editing models](03-editing-models.md)).
 - **Texture**: textures you open. Its header holds the channels to show

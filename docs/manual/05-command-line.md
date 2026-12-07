@@ -3,7 +3,7 @@ type: Manual Page
 title: The command line
 description: The mgv command-line tool - pictures, turntables, galleries, model information, decompiling, compiling and linting without a window.
 tags: [manual, command-line, mgv]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T05:59:07Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T06:30:58Z }
 ---
 
 # The command line
@@ -22,6 +22,7 @@ mgv render plc_a01 -o chest.png --size 1024x1024 --time 1.5
 mgv render appearance:6 --vfx 4 --light env:0:night -o warded.png
 mgv render c_ghast --background-texture c_ghoul --background-fit tile -o ghast.png
 mgv render plc_campfr --time 2 --transparent -o campfire.png   # a PNG with transparency
+mgv render c_ghast --sky grass_clear --pitch 5 -o ghast-sky.png     # a sky around the model
 mgv turntable c_golemerald --frames 48 -o golem.png      # an animated PNG
 mgv clip nw_bandit001.utc --vfx 22 --duration 2 --fps 12 --frames fireball/ -o fireball.png
 mgv gallery placeables -o gallery/ --size 256x256
@@ -67,7 +68,17 @@ mgv lint mymodel.mdl --notes
   that its effects add show over the texture as they show over a color.
   A picture with a background texture is drawn twice, so it takes twice
   as long. `--transparent` and `--background-texture` do not go
-  together. `--casters` shows a model's shadow casters (the
+  together. `--sky` puts a sky box around the model, as the game puts
+  one around an area: a row of skyboxes.2da by its number (`1`) or its
+  label (`grass_clear`, in any case), or a model by its name
+  (`skyn_001`). `--sky-time dawn|day|dusk|night` chooses the model of a
+  row for that time of day (`day` by default). The sky turns with the
+  camera, so a turntable shows it go around. Under the horizon, the
+  picture shows the background's color, and the sky's horizon fades
+  into it. `--sky` does not go with `--transparent` or
+  `--background-texture`, because the sky covers the background. If the
+  row has no model or the model is not in the load order, `mgv` says so
+  and stops. `--casters` shows a model's shadow casters (the
   meshes with `render 0` and `shadow 1`) in blue in place of its visible
   meshes. Pictures are drawn with the game's own shaders, as in the
   window (each compiled once, then kept in the cache folder; one that does

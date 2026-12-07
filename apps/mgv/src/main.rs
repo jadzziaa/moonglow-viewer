@@ -238,6 +238,14 @@ struct ShotArgs {
     /// or tiled at the texture's own size.
     #[arg(long, value_enum, default_value_t = FitArg::Stretch)]
     background_fit: FitArg,
+    /// A skybox about the model, as the game puts one about an area: a
+    /// row of skyboxes.2da by number or label (Grass_Clear), or a model by
+    /// name. It turns with the camera and covers the background.
+    #[arg(long, value_name = "ROW_OR_MODEL", conflicts_with_all = ["transparent", "background_texture"])]
+    sky: Option<String>,
+    /// The time of day of a --sky row: which of its models.
+    #[arg(long, value_enum, default_value_t = SkyTimeArg::Day, requires = "sky")]
+    sky_time: SkyTimeArg,
     /// Leave the model's own lights off.
     #[arg(long)]
     no_model_lights: bool,
@@ -323,6 +331,14 @@ fn plt_colors(spec: &str) -> Result<[u8; 10]> {
 enum FramingArg {
     Clip,
     Model,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum SkyTimeArg {
+    Dawn,
+    Day,
+    Dusk,
+    Night,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -809,6 +825,20 @@ impl ShotArgs {
                 None => None,
             },
             transparent: self.transparent,
+            sky: match &self.sky {
+                Some(s) => {
+                    use mgv_stage::sky::Time;
+                    let time = match self.sky_time {
+                        SkyTimeArg::Dawn => Time::Dawn,
+                        SkyTimeArg::Day => Time::Day,
+                        SkyTimeArg::Dusk => Time::Dusk,
+                        SkyTimeArg::Night => Time::Night,
+                    };
+                    let model = mgv_stage::sky::resolve(lib, s, time);
+                    Some(model.map_err(|e| anyhow!("--sky: {e}"))?)
+                }
+                None => None,
+            },
             key_light: self.key_light.clamp(0.0, 1.0),
             plt_colors: self.plt_colors.as_deref().map(plt_colors).transpose()?,
             casters: self.casters,
@@ -1248,6 +1278,38 @@ mod tests {
         assert_eq!(shot(&["--background", "Magenta"]).unwrap().background, Some([1.0, 0.0, 1.0]));
         assert_eq!(shot(&["--background", "green"]).unwrap().background, Some([0.0, 1.0, 0.0]));
         assert_eq!(shot(&["--background", "0,0,1"]).unwrap().background, Some([0.0, 0.0, 1.0]));
+    }
+
+    /// `--sky` takes a model by name (a skyboxes.2da row needs the game's
+    /// table: the stage's corpus tests), lower case; it is one or the
+    /// other with transparency and a background texture, and
+    /// `--sky-time` goes with it.
+    #[test]
+    fn a_sky_s_arguments() {
+        let dir = std::env::temp_dir().join(format!("mgv-sky-args-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mdl = "newmodel mysky\nsetsupermodel mysky NULL\nclassification effect\n\
+                   beginmodelgeom mysky\nnode dummy mysky\n  parent NULL\nendnode\n\
+                   endmodelgeom mysky\ndonemodel mysky\n";
+        std::fs::write(dir.join("mysky.mdl"), mdl).unwrap();
+        let mut lib = Library::open(None).unwrap();
+        lib.add_folder(&dir);
+        let shot = |extra: &[&str]| {
+            let mut args = vec!["mgv", "render", "plc_a01"];
+            args.extend(extra);
+            let cli = Cli::try_parse_from(args).map_err(|e| e.to_string())?;
+            let Cmd::Render { shot, .. } = &cli.cmd else { panic!("not render") };
+            shot.to_shot(&lib).map_err(|e| e.to_string())
+        };
+        assert_eq!(shot(&["--sky", "MySky"]).unwrap().sky.as_deref(), Some("mysky"));
+        assert_eq!(shot(&[]).unwrap().sky, None);
+        let e = shot(&["--sky", "nonesuch"]).unwrap_err();
+        assert!(e.contains("--sky") && e.contains("nonesuch"), "{e}");
+        assert!(shot(&["--sky", "mysky", "--transparent"]).is_err(), "one or the other");
+        assert!(shot(&["--sky", "mysky", "--background-texture", "x"]).is_err());
+        assert!(shot(&["--sky-time", "night"]).is_err(), "a time of day of a sky");
+        assert!(shot(&["--sky", "mysky", "--sky-time", "dusk"]).is_ok());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

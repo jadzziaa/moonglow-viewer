@@ -853,3 +853,50 @@ fn key_colors_from_the_popover() {
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// The Background popover's Sky row: a skyboxes.2da row by its label, its
+/// time of day, the sky turned off; a sky and a texture are one or the
+/// other, and a key color takes the sky away.
+#[test]
+fn a_sky_from_the_popover() {
+    let dir = scratch("sky");
+    let model = dir.join("tri.mdl");
+    std::fs::write(&model, MODEL).unwrap();
+    let picture = dir.join("green.tga");
+    let mut tga = vec![0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 32, 8];
+    tga.extend([30, 200, 10, 255].repeat(4));
+    std::fs::write(&picture, tga).unwrap();
+    let Some(mut h) = harness(true, Box::new(Answer(None))) else { return };
+    h.state_mut().actions.push(Action::Open(model));
+    h.run_steps(3);
+    let sky =
+        |h: &Harness<'_, Viewer>| h.state().gfx.as_ref().unwrap().stage.sky().map(str::to_string);
+    h.get_by_label(mgv_ui::view3d::HEADER).get_by_label("Background").click();
+    h.run_steps(2);
+    h.get_by_label("Grass_Clear").click();
+    h.run_steps(3);
+    assert_eq!(sky(&h).as_deref(), Some("sky_001"));
+    h.get_by_label("Night").click();
+    h.run_steps(3);
+    assert_eq!(sky(&h).as_deref(), Some("skyn_001"), "the night's");
+    // A texture: the sky goes; the sky again: the texture goes.
+    h.state_mut().actions.push(Action::SetBackdrop(Some(picture.display().to_string())));
+    h.run_steps(3);
+    assert_eq!(sky(&h), None);
+    h.state_mut().actions.push(Action::SetSky(Some("sky_001".into())));
+    h.run_steps(3);
+    assert!(h.state().gfx.as_ref().unwrap().backdrop.is_none());
+    assert_eq!(sky(&h).as_deref(), Some("sky_001"));
+    h.get_by_label("Magenta").click();
+    h.run_steps(3);
+    let g = h.state().gfx.as_ref().unwrap();
+    assert_eq!((g.stage.sky(), g.stage.lighting.background), (None, [1.0, 0.0, 1.0]));
+    // A model that is not there: said, nothing changed.
+    h.state_mut().actions.push(Action::SetSky(Some("no_such_sky".into())));
+    h.run_steps(2);
+    let said =
+        h.state().log.iter().any(|l| l.text.contains("Sky:") && l.text.contains("no_such_sky"));
+    assert!(said, "the Log says so");
+    assert_eq!(sky(&h), None);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

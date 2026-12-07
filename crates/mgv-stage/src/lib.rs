@@ -21,6 +21,7 @@ pub mod lighting;
 pub mod overlay;
 pub mod posed;
 pub mod render;
+pub mod sky;
 pub mod subject;
 pub mod textures;
 pub mod vfx;
@@ -109,6 +110,11 @@ pub struct Stage {
     grounds: Vec<([f32; 3], Arc<GpuModel>)>,
     /// The previews shown, each drawn through the toolset's `Composed`.
     figures: Vec<Figure>,
+    /// The skybox about the stage, by its model's name ([`sky`]): kept
+    /// while what is shown changes.
+    sky: Option<(String, Arc<GpuModel>)>,
+    /// The horizon fade over it ([`sky::FADE`]), once loaded.
+    sky_fade: Option<Arc<GpuModel>>,
 }
 
 /// The models a figure loaded, by name.
@@ -215,6 +221,23 @@ fn ground(model: Arc<GpuModel>, (min, max): (Vec3, Vec3)) -> Instance {
     }
 }
 
+/// The floor under a sky, for an eye at `eye`: the ground's model in the
+/// background's color under the eye, a little under the ground (whose
+/// shadow it leaves to it), lit by nothing and shadowed by nothing, as
+/// far as [`sky::floor_reach`]: to where the sky's fade is whole. What
+/// lies below the horizon is the background's color then, the fade going
+/// into it, as the area view's goes into the fog's over the tiles.
+fn floor(model: Arc<GpuModel>, height: f32, eye: Vec3) -> Instance {
+    let at = Vec3::new(eye.x, eye.y, height - 0.05);
+    let reach = sky::floor_reach(eye.z - height);
+    Instance {
+        unlit: true,
+        receives_shadows: false,
+        casts_shadows: false,
+        ..Instance::new(model, Mat4::from_translation(at) * Mat4::from_scale(Vec3::splat(reach)))
+    }
+}
+
 impl Stage {
     pub fn new(gpu: Gpu) -> Stage {
         Stage {
@@ -232,7 +255,43 @@ impl Stage {
             rest_box: None,
             grounds: Vec::new(),
             figures: Vec::new(),
+            sky: None,
+            sky_fade: None,
         }
+    }
+
+    /// Puts a skybox about the stage (a model's name: [`sky::resolve`]
+    /// finds it from a row of `skyboxes.2da`), or takes it away. The
+    /// same one again loads nothing.
+    pub fn set_sky(&mut self, lib: &Library, model: Option<&str>) -> Result<(), StageError> {
+        let Some(name) = model.map(str::to_ascii_lowercase) else {
+            self.sky = None;
+            return Ok(());
+        };
+        if self.sky.as_ref().is_some_and(|(n, _)| *n == name) {
+            return Ok(());
+        }
+        let m = lib.model(&name).ok_or_else(|| StageError::NoModel(name.clone()))?;
+        self.sky = Some((name, Arc::new(GpuModel::new(&self.gpu, m))));
+        if self.sky_fade.is_none() {
+            self.sky_fade = lib.model(sky::FADE).map(|m| Arc::new(GpuModel::new(&self.gpu, m)));
+        }
+        Ok(())
+    }
+
+    /// The skybox's model, if one is about the stage.
+    pub fn sky(&self) -> Option<&str> {
+        self.sky.as_ref().map(|(n, _)| n.as_str())
+    }
+
+    /// The renderer's camera for an orbit camera: it sees as far as a
+    /// skybox reaches while one is on ([`sky::SKY_FAR`]).
+    pub fn camera(&self, cam: &OrbitCamera) -> mg_render::Camera {
+        let mut c = cam.camera();
+        if self.sky.is_some() {
+            c.far = c.far.max(sky::SKY_FAR);
+        }
+        c
     }
 
     pub fn gpu(&self) -> &Gpu {
@@ -516,8 +575,9 @@ impl Stage {
             }
         }
         // (The ground under it, with the Shadow switch on: where it stood
-        // at its first step, in the background's colour.)
-        if self.shadow {
+        // at its first step, in the background's colour; and the floor
+        // under a sky, of the same model.)
+        if self.shadow || self.sky.is_some() {
             if self.rest_box.is_none() {
                 self.rest_box = self.bounds();
             }
@@ -616,6 +676,10 @@ impl Stage {
             _ => None,
         };
         instances.extend(ground.clone());
+        if let (Some(_), Some(model)) = (&self.sky, model) {
+            let height = self.rest_box.map_or(0.0, |(min, _)| min.z.min(0.0));
+            instances.push(floor(model.clone(), height, view.inverse().w_axis.truncate()));
+        }
         Scene {
             instances,
             lights,
@@ -624,8 +688,12 @@ impl Stage {
             background,
             particles,
             env_map: self.lighting.env_map.clone(),
-            sky: None,
-            sky_fade: None,
+            // (On the ground the models stand on, the renderer putting it
+            // about the camera's eye from there; its fade in the
+            // background's color, as the area view's is in the fog's.)
+            sky: self.sky.as_ref().map(|(_, m)| Instance::new(m.clone(), Mat4::IDENTITY)),
+            sky_fade: (self.sky.as_ref().and(self.sky_fade.as_ref()))
+                .map(|m| (Instance::new(m.clone(), Mat4::IDENTITY), Vec3::from(background))),
             lines: Vec::new(),
             boxes: Vec::new(),
             time: self.elapsed,

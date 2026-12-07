@@ -543,8 +543,7 @@ pub(crate) fn picture(
     shot: &Shot,
     frame: &Frame,
 ) -> (Rgba, OrbitCamera) {
-    stage.casters = shot.casters;
-    stage.settle(lib, shot.time, shot.fps);
+    headless::ready(stage, lib, shot);
     let cam = match *frame {
         Frame::Subject => shot.camera(stage),
         Frame::Box(lo, hi) => {
@@ -926,6 +925,7 @@ pub fn write_index(
             "pitch": shot.pitch,
             "zoom": shot.zoom,
             "plt_colors": shot.plt_colors,
+            "sky": shot.sky,
             "backdrop": shot.backdrop.as_ref().map(|b| json!({
                 "name": b.name,
                 "fit": format!("{:?}", b.fit).to_lowercase(),

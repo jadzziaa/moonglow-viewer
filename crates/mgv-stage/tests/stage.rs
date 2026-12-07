@@ -1312,3 +1312,169 @@ fn a_transparent_fire_keeps_its_glow_and_its_shadow() {
     assert!(shade > 50, "the shadow, a transparent black: {shade}");
     assert!(clear > 5000, "nothing behind it: {clear}");
 }
+
+/// A skybox: a box 200 m wide about its origin, each side one color seen
+/// from inside: +X red, −X green, +Y blue, −Y yellow, the top white. The
+/// colors are textures (`sky_NAME`, 1 by 1, written into `dir`), as the
+/// game's skyboxes have theirs: the sky's program takes the texture alone.
+fn sky_box(dir: &std::path::Path) -> String {
+    type Side = (&'static str, [f32; 3], [[f32; 3]; 4]);
+    let sides: [Side; 5] = [
+        ("east", [1.0, 0.0, 0.0], [[1., -1., -1.], [1., 1., -1.], [1., 1., 1.], [1., -1., 1.]]),
+        ("west", [0.0, 1.0, 0.0], [[-1., -1., -1.], [-1., 1., -1.], [-1., 1., 1.], [-1., -1., 1.]]),
+        ("north", [0.0, 0.0, 1.0], [[-1., 1., -1.], [1., 1., -1.], [1., 1., 1.], [-1., 1., 1.]]),
+        (
+            "south",
+            [1.0, 1.0, 0.0],
+            [[-1., -1., -1.], [1., -1., -1.], [1., -1., 1.], [-1., -1., 1.]],
+        ),
+        ("top", [1.0, 1.0, 1.0], [[-1., -1., 1.], [1., -1., 1.], [1., 1., 1.], [-1., 1., 1.]]),
+    ];
+    let mut s = String::from(
+        "newmodel skybox\nsetsupermodel skybox NULL\nclassification effect\n\
+         beginmodelgeom skybox\nnode dummy skybox\n  parent NULL\nendnode\n",
+    );
+    for (name, [r, g, b], verts) in sides {
+        // (An uncompressed true-color TGA, one pixel, BGR.)
+        let mut tga = vec![0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 24, 0];
+        tga.extend([b, g, r].map(|c| (c * 255.0) as u8));
+        std::fs::write(dir.join(format!("sky_{name}.tga")), tga).unwrap();
+        s += &format!(
+            "node trimesh {name}\n  parent skybox\n  diffuse 1 1 1\n  bitmap sky_{name}\n  \
+             verts 4\n"
+        );
+        for [x, y, z] in verts {
+            s += &format!("    {} {} {}\n", x * 100.0, y * 100.0, z * 100.0);
+        }
+        s += "  tverts 4\n    0 0 0\n    1 0 0\n    1 1 0\n    0 1 0\n";
+        s += "  faces 2\n    0 1 2 1 0 1 2 0\n    0 2 3 1 0 2 3 0\nendnode\n";
+    }
+    s + "endmodelgeom skybox\ndonemodel skybox\n"
+}
+
+/// A sky about the stage turns with the camera, as the area view's does:
+/// from +X the camera sees the sky's −X side, from −X its +X side. It
+/// stands about the eye, so coming nearer changes nothing of it; it
+/// covers the background; and the stage keeps it while what is shown
+/// changes.
+#[test]
+fn a_sky_turns_with_the_camera() {
+    use mgv_stage::headless::{self, Shot};
+    let Some(gpu) = gpu() else { return };
+    let dir = scratch("sky");
+    std::fs::write(dir.join("mover.mdl"), MOVER).unwrap();
+    std::fs::write(dir.join("skybox.mdl"), sky_box(&dir)).unwrap();
+    let mut lib = Library::open(None).unwrap();
+    lib.open_file(&dir.join("mover.mdl")).unwrap();
+    lib.add_folder(&dir);
+    let mut stage = Stage::new(gpu.clone());
+    stage.add_model(&lib, "mover", Mat4::IDENTITY).unwrap();
+    let mut vp = Viewport::new(&gpu);
+    let shot = Shot {
+        size: (48, 48),
+        pitch: Some(0.0),
+        sky: Some("skybox".into()),
+        game_shaders: false,
+        ..Shot::default()
+    };
+    let mut floors = Vec::new();
+    // (The left edge above the horizon: the sky, beside the model; and
+    // the bottom left corner: the floor below it.)
+    let mut corner = |yaw: f32, zoom: f32, sky: bool| {
+        let s = Shot { yaw: Some(yaw), zoom, sky: sky.then(|| "skybox".into()), ..shot.clone() };
+        let img = headless::still(&mut stage, &mut vp, &lib, &s);
+        let px = |row: usize| {
+            let i = row * 48 * 4;
+            [img.data[i], img.data[i + 1], img.data[i + 2]]
+        };
+        floors.push(px(47));
+        px(14)
+    };
+    let from_east = corner(0.0, 1.0, true);
+    let from_west = corner(180.0, 1.0, true);
+    assert!(from_east[1] > 2 * from_east[0].max(from_east[2]), "the green side: {from_east:?}");
+    assert!(from_west[0] > 2 * from_west[1].max(from_west[2]), "the red side: {from_west:?}");
+    let from_north = corner(90.0, 1.0, true);
+    assert!(from_north[0] > 100 && from_north[1] > 100 && from_north[2] < 60, "{from_north:?}");
+    assert_eq!(corner(0.0, 3.0, true), from_east, "nearer or farther, the same sky");
+    let none = corner(0.0, 1.0, false);
+    let bg = stage.lighting.background.map(|c| (c * 255.0).round() as u8);
+    assert!((0..3).all(|c| none[c].abs_diff(bg[c]) <= 1), "no sky: {none:?}, not {bg:?}");
+    for f in floors {
+        assert!((0..3).all(|c| f[c].abs_diff(bg[c]) <= 1), "the floor: {f:?}, not {bg:?}");
+    }
+    assert_eq!(stage.sky(), None);
+    // (Kept while the stage is filled anew.)
+    stage.set_sky(&lib, Some("skybox")).unwrap();
+    stage.clear();
+    assert_eq!(stage.sky(), Some("skybox"));
+    assert!(stage.set_sky(&lib, Some("nonesuch")).is_err());
+    assert_eq!(stage.sky(), Some("skybox"), "a sky that is not there leaves the one shown");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// skyboxes.2da's rows by number or label, and their times of day; a
+/// model by name; row 0 is none.
+#[test]
+fn a_sky_box_from_skyboxes_2da() {
+    use mgv_stage::sky::{Time, resolve, rows};
+    let root = mg_testkit::corpus!();
+    let lib = Library::open(Some(GameInstall::new(root, None, "en"))).unwrap();
+    let all = rows(&lib);
+    assert!(all.len() >= 6 && all.iter().all(|r| r.row > 0), "{all:?}");
+    assert_eq!(resolve(&lib, "1", Time::Day).unwrap(), "sky_001");
+    assert_eq!(resolve(&lib, "grass_clear", Time::Night).unwrap(), "skyn_001");
+    assert_eq!(resolve(&lib, "Winter_Clear", Time::Dawn).unwrap(), "wskyda_001");
+    assert_eq!(resolve(&lib, "DSky_001", Time::Night).unwrap(), "dsky_001", "a model by name");
+    assert!(resolve(&lib, "0", Time::Day).is_err());
+    assert!(resolve(&lib, "nonesuch", Time::Day).is_err());
+}
+
+/// Under a sky the ground's shadow still falls (the Shadow switch), and
+/// the floor in the background's color goes on to the sky's fade: from
+/// above, the picture's corners are the background, not the sky's dark
+/// underside past the ground's edge; from low, what is under the
+/// horizon only darkens down to the background, with no edge in it.
+#[test]
+fn a_sky_keeps_the_ground_s_shadow_and_shows_no_edge() {
+    use mgv_stage::headless::{self, Shot};
+    let root = mg_testkit::corpus!();
+    let Some(gpu) = gpu() else { return };
+    let mut lib = Library::open(Some(GameInstall::new(root, None, "en"))).unwrap();
+    let opened = lib.open_input("plc_a01").unwrap();
+    let mut stage = Stage::new(gpu.clone());
+    let mut viewport = Viewport::new(&gpu);
+    mgv_stage::subject::show(&mut stage, &lib, &opened).unwrap();
+    stage.shadow = true;
+    let bg = stage.lighting.background.map(|c| (c * 255.0).round() as u8);
+    let sky = Some("sky_001".to_string());
+    let shot = Shot { size: (160, 120), pitch: Some(60.0), zoom: 1.5, sky, ..Default::default() };
+    let img = headless::still(&mut stage, &mut viewport, &lib, &shot);
+    let at = |img: &mg_image::Rgba, x: u32, y: u32| {
+        let i = ((y * img.width + x) * 4) as usize;
+        [img.data[i], img.data[i + 1], img.data[i + 2]]
+    };
+    for (x, y) in [(0, 0), (159, 0), (0, 119), (159, 119)] {
+        let p = at(&img, x, y);
+        assert!((0..3).all(|c| p[c].abs_diff(bg[c]) <= 1), "({x}, {y}): {p:?}, not {bg:?}");
+    }
+    let shade = img.data.as_chunks::<4>().0.iter();
+    let shade = shade.filter(|p| (0..3).all(|c| p[c] + 8 < bg[c] && p[c] > 2)).count();
+    assert!(shade > 300, "the shadow on the ground: {shade}");
+    // (From low: down each side column, from the clouds to the bottom,
+    // never lighter again, and darkening by the fade's gradient, not at
+    // a floor's edge over it.)
+    let low = Shot { size: (160, 160), pitch: Some(2.0), zoom: 2.0, ..shot };
+    let img = headless::still(&mut stage, &mut viewport, &lib, &low);
+    for x in [0, 159] {
+        let sums: Vec<u32> =
+            (0..160).map(|y| at(&img, x, y).iter().map(|&c| u32::from(c)).sum()).collect();
+        let from = sums.iter().position(|&s| s < 330).unwrap_or(0);
+        for y in from + 1..160 {
+            let (s, before) = (sums[y], sums[y - 1]);
+            assert!(s <= before + 3 && before <= s + 40, "column {x}, row {y}: {s} after {before}");
+        }
+        let last = at(&img, x, 159);
+        assert!((0..3).all(|c| last[c].abs_diff(bg[c]) <= 1), "column {x}: {last:?}");
+    }
+}

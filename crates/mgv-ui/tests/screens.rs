@@ -374,3 +374,29 @@ fn background_texture() {
     h.get_by_label(mgv_ui::view3d::HEADER).get_by_label("Background").click();
     shoot(&mut h, "background-popover");
 }
+
+/// The 3D view with a sky about the model (skyboxes.2da's Grass_Clear),
+/// the Shadow switch on, and the Background popover open on its Sky row.
+#[test]
+#[ignore]
+fn sky() {
+    mg_testkit::gpu::hold();
+    let root = mg_testkit::corpus!();
+    let (mut v, rs) = viewer(root);
+    v.settings.model_shadows = Some(true);
+    v.actions.push(Action::OpenResource(ResKey::parse("c_ghast", ResType::MDL).unwrap()));
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1500.0, 900.0))
+        .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(rs))
+        .build_ui_state(|ui, v: &mut Viewer| v.ui(ui), v);
+    h.run_steps(4);
+    if let Some(g) = &mut h.state_mut().gfx {
+        g.sky_row = Some(1);
+    }
+    h.state_mut().actions.push(Action::SetSky(Some("sky_001".into())));
+    h.run_steps(2);
+    h.state_mut().camera.pitch = 0.12;
+    shoot(&mut h, "sky");
+    h.get_by_label(mgv_ui::view3d::HEADER).get_by_label("Background").click();
+    shoot(&mut h, "sky-popover");
+}

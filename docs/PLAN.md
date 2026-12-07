@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T05:59:07Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T06:30:58Z }
 ---
 
 # Moonglow Viewer: Plan
@@ -1785,3 +1785,52 @@ arithmetic, laid over black back to the drawing on black, the same bytes
 twice) and `a_transparent_fire_keeps_its_glow_and_its_shadow`
 (`plc_campfr`); `app.rs`'s `key_colors_from_the_popover`; the command
 line's `transparency_and_key_colors`.
+
+### 10.20 A sky box around the stage (V2, 0.8, 2026-12-07)
+
+The owner's ruling TR-V2 (the order A): a sky box on the stage, by
+`--sky` and a picker, turning with the camera. No toolset change: the
+renderer draws `Scene::sky` and `Scene::sky_fade` around the camera's
+eye (`sky_place`, the game's rule, as the toolset's area view gives
+them), and the stage now fills them (`Stage::set_sky`, `mgv_stage::sky`).
+`sky::resolve` takes a row of skyboxes.2da by number or label and a time
+of day (`DAWN`, `DAY`, `DUSK`, `NIGHT`), or a model by name. The fade
+(`skyfade1`) takes the background's color, as the area view's takes the
+fog's. A sky is kept while the stage is filled again (`Stage::clear`).
+`Shot::sky` holds the model's name (plain data, so a gallery's key and
+manifest name it); `headless::ready` loads it before every picture.
+
+Three things the area view does not need:
+
+- **The far plane.** A sky box reaches about 1500 m (`sky_001`), past the
+  orbit camera's far plane around a small model, so `Stage::camera` takes
+  it to `sky::SKY_FAR` while a sky is on.
+- **What is under the horizon.** The area view has tiles there. The
+  stage's Shadow ground is unseen only because it is in the clear color,
+  and over a sky its edge showed against the sky's dark underside. So a
+  floor in the background's color (`floor`, the ground's model, lit and
+  shadowed by nothing) lies under the ground while a sky is on. It reaches
+  only to where the fade is whole as the eye sees it
+  (`sky::floor_reach`, from the fade's bowl: 450 m around, whole from 22 m
+  under the horizon), so the fade's gradient over the horizon stays. A
+  floor out to the sky's reach covered the gradient: the picture showed a
+  hard horizon line.
+- **One or the other.** A sky covers the background, so `--sky` refuses
+  `--transparent` and `--background-texture`, `headless::draw` puts a
+  sky first, and in the window a sky removes the texture and a texture
+  removes the sky.
+
+The window's picker is the Background popover's Sky row: skyboxes.2da's
+rows as one-click labels (a dropdown in the popover closed the popover)
+and the four times of day. It lists labels, not the toolset's pictures
+of each sky (Select Sky Box): the rows are few and named.
+
+Tests: `stage.rs`'s `a_sky_turns_with_the_camera` (an authored box of
+colored sides, no game needed: the side seen follows the yaw, the zoom
+changes nothing, the floor is the background, the stage keeps the sky),
+`a_sky_keeps_the_ground_s_shadow_and_shows_no_edge` (`plc_a01`: from
+above the corners are the background and the shadow falls; from low each
+side column only darkens, with no step, down to the background; it fails
+with the floor too wide or missing) and `a_sky_box_from_skyboxes_2da`;
+`app.rs`'s `a_sky_from_the_popover`; the command line's
+`a_sky_s_arguments`; `screens.rs`'s `sky`.

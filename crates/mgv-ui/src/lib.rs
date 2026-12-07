@@ -90,6 +90,8 @@ pub enum Action {
     /// stage in place of the background color, fitted as the Background
     /// popover has it; `None`: the color again.
     SetBackdrop(Option<String>),
+    /// Puts a skybox model about the stage, or takes it away.
+    SetSky(Option<String>),
     /// Asks for a picture file and shows it behind the stage.
     BackdropFileDialog,
     AddFolderDialog,
@@ -407,8 +409,23 @@ impl Viewer {
             return;
         };
         match mgv_stage::Backdrop::load(self.lib.resman(), &source, g.backdrop_fit) {
-            Ok(b) => g.backdrop = Some(b),
+            Ok(b) => {
+                // (A texture and a sky are one or the other: a sky covers it.)
+                g.backdrop = Some(b);
+                let _ = g.stage.set_sky(&self.lib, None);
+            }
             Err(e) => self.error(format!("Background texture: {e}")),
+        }
+    }
+
+    /// Puts a skybox about the stage, or takes it away; a texture behind
+    /// the stage goes.
+    fn set_sky(&mut self, model: Option<String>) {
+        let Some(g) = &mut self.gfx else { return };
+        match g.stage.set_sky(&self.lib, model.as_deref()) {
+            Ok(()) if model.is_some() => g.backdrop = None,
+            Ok(()) => {}
+            Err(e) => self.error(format!("Sky: {e}")),
         }
     }
 
@@ -738,6 +755,7 @@ impl Viewer {
             }
             Action::Open(p) => self.open(&p),
             Action::SetBackdrop(source) => self.set_backdrop(source),
+            Action::SetSky(model) => self.set_sky(model),
             Action::BackdropFileDialog => {
                 let filters: &[(&str, &[&str])] = &[("Pictures", &["tga", "dds", "png"])];
                 if let Some(p) = self.dialogs.open_file("Background Texture", filters) {
