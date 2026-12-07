@@ -50,6 +50,11 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.8.0" date="2026-12-07">
+      <description>
+        <p>The stage background can be a texture, stretched or tiled. Pictures can be transparent, and the background has green, blue, and magenta key colors. The stage can show a skybox at four times of day. mgv animate writes each animation of a model, or a whole visual effect, as a GIF, WebP, MP4, or AVI file. Moonglow Toolset 5.19.0.</p>
+      </description>
+    </release>
     <release version="0.7.1" date="2026-12-06">
       <description>
         <p>mgv info no longer lists a supermodel's textures as the model's: the game takes a supermodel's animations and skeleton and draws none of its meshes. Moonglow Toolset 5.19.0.</p>
