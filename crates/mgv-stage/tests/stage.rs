@@ -1314,12 +1314,13 @@ fn a_transparent_fire_keeps_its_glow_and_its_shadow() {
 }
 
 /// A skybox: a box 200 m wide about its origin, each side one color seen
-/// from inside: +X red, −X green, +Y blue, −Y yellow, the top white. The
+/// from inside: +X red, −X green, +Y blue, −Y yellow, the top white, the
+/// bottom near black (as a sky's underside is dark). The
 /// colors are textures (`sky_NAME`, 1 by 1, written into `dir`), as the
 /// game's skyboxes have theirs: the sky's program takes the texture alone.
 fn sky_box(dir: &std::path::Path) -> String {
     type Side = (&'static str, [f32; 3], [[f32; 3]; 4]);
-    let sides: [Side; 5] = [
+    let sides: [Side; 6] = [
         ("east", [1.0, 0.0, 0.0], [[1., -1., -1.], [1., 1., -1.], [1., 1., 1.], [1., -1., 1.]]),
         ("west", [0.0, 1.0, 0.0], [[-1., -1., -1.], [-1., 1., -1.], [-1., 1., 1.], [-1., -1., 1.]]),
         ("north", [0.0, 0.0, 1.0], [[-1., 1., -1.], [1., 1., -1.], [1., 1., 1.], [-1., 1., 1.]]),
@@ -1329,6 +1330,11 @@ fn sky_box(dir: &std::path::Path) -> String {
             [[-1., -1., -1.], [1., -1., -1.], [1., -1., 1.], [-1., -1., 1.]],
         ),
         ("top", [1.0, 1.0, 1.0], [[-1., -1., 1.], [1., -1., 1.], [1., 1., 1.], [-1., 1., 1.]]),
+        (
+            "bottom",
+            [0.02, 0.02, 0.02],
+            [[-1., -1., -1.], [1., -1., -1.], [1., 1., -1.], [-1., 1., -1.]],
+        ),
     ];
     let mut s = String::from(
         "newmodel skybox\nsetsupermodel skybox NULL\nclassification effect\n\
@@ -1403,7 +1409,16 @@ fn a_sky_turns_with_the_camera() {
     for f in floors {
         assert!((0..3).all(|c| f[c].abs_diff(bg[c]) <= 1), "the floor: {f:?}, not {bg:?}");
     }
-    assert_eq!(stage.sky(), None);
+    assert_eq!(stage.sky(), None, "a shot with none takes the sky away");
+    // (A shot's own background color: the floor in it, not the sky's
+    // dark underside.)
+    let red = [0.5, 0.1, 0.1];
+    let s = Shot { background: Some(red), yaw: Some(0.0), ..shot.clone() };
+    let img = headless::still(&mut stage, &mut vp, &lib, &s);
+    let i = 47 * 48 * 4;
+    let want = red.map(|c| (c * 255.0).round() as u8);
+    let got = [img.data[i], img.data[i + 1], img.data[i + 2]];
+    assert!((0..3).all(|c| got[c].abs_diff(want[c]) <= 1), "the floor: {got:?}, not {want:?}");
     // (Kept while the stage is filled anew.)
     stage.set_sky(&lib, Some("skybox")).unwrap();
     stage.clear();

@@ -155,10 +155,15 @@ impl Shot {
     }
 }
 
-/// Readies the stage for a shot: its casters and sky as the shot asks,
-/// stepped to the shot's time from the start.
+/// Readies the stage for a shot: its casters, background color and sky
+/// as the shot asks (the ground and a sky's floor are made in the
+/// background's color as it steps), stepped to the shot's time from the
+/// start.
 pub fn ready(stage: &mut Stage, lib: &Library, shot: &Shot) {
     stage.casters = shot.casters;
+    if let Some(bg) = shot.background {
+        stage.lighting.background = bg;
+    }
     // (A sky the shot names that does not load leaves none: the command
     // line checked it in making the shot.)
     if stage.set_sky(lib, shot.sky.as_deref()).is_err() {

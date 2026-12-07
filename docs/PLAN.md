@@ -1827,7 +1827,9 @@ of each sky (Select Sky Box): the rows are few and named.
 
 Tests: `stage.rs`'s `a_sky_turns_with_the_camera` (an authored box of
 colored sides, no game needed: the side seen follows the yaw, the zoom
-changes nothing, the floor is the background, the stage keeps the sky),
+changes nothing, the floor is the background, a shot's own background
+color too (`headless::ready` gives it to the stage, whose ground and
+floor are made in it), the stage keeps the sky),
 `a_sky_keeps_the_ground_s_shadow_and_shows_no_edge` (`plc_a01`: from
 above the corners are the background and the shadow falls; from low each
 side column only darkens, with no step, down to the background; it fails
