@@ -399,33 +399,6 @@ pub fn clip(
     out
 }
 
-/// Frames as an animated PNG that loops forever, `fps` frames a second.
-pub fn apng(frames: &[Rgba], fps: f32) -> Vec<u8> {
-    let Some(first) = frames.first() else { return Vec::new() };
-    let mut out = Vec::new();
-    {
-        let mut enc = png::Encoder::new(&mut out, first.width, first.height);
-        enc.set_color(png::ColorType::Rgba);
-        enc.set_depth(png::BitDepth::Eight);
-        enc.set_animated(frames.len() as u32, 0).expect("frame count");
-        let (num, den) = frame_delay(fps);
-        enc.set_frame_delay(num, den).expect("delay");
-        let mut w = enc.write_header().expect("writing to memory");
-        for f in frames {
-            w.write_image_data(&f.data).expect("writing to memory");
-        }
-        w.finish().expect("writing to memory");
-    }
-    out
-}
-
-/// A frame time as a fraction of a second with 16-bit parts.
-fn frame_delay(fps: f32) -> (u16, u16) {
-    let fps = fps.clamp(1.0, 240.0);
-    let den = 1000u16;
-    ((1000.0 / fps).round() as u16, den)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -451,11 +424,5 @@ mod tests {
         assert_eq!(shot.size, (224, 224));
         assert_eq!(Shot { size: (512, 512), ..shot }, Shot::default());
         assert!(shot.game_shaders);
-    }
-
-    #[test]
-    fn delays() {
-        assert_eq!(frame_delay(25.0), (40, 1000));
-        assert_eq!(frame_delay(0.0), (1000, 1000));
     }
 }

@@ -1493,3 +1493,91 @@ fn a_sky_keeps_the_ground_s_shadow_and_shows_no_edge() {
         assert!((0..3).all(|c| last[c].abs_diff(bg[c]) <= 1), "column {x}: {last:?}");
     }
 }
+
+/// A model with an emitter (particles living 2.5 s) and an effect's
+/// animations: `impact` (1 s) and `duration` (2 s).
+const FX: &str = "newmodel fx\nsetsupermodel fx NULL\nclassification effect\n\
+beginmodelgeom fx\n\
+node dummy fx\n  parent NULL\nendnode\n\
+node emitter spark\n  parent fx\n  update Fountain\n  render Normal\n  blend Normal\n\
+  xgrid 1\n  ygrid 1\n  lifeExp 2.5\n  birthrate 10\n  velocity 1\nendnode\n\
+endmodelgeom fx\n\
+newanim impact fx\n  length 1\n  transtime 0\n  node dummy fx\n    parent NULL\n  endnode\n\
+doneanim impact fx\n\
+newanim duration fx\n  length 2\n  transtime 0\n  node dummy fx\n    parent NULL\n  endnode\n\
+doneanim duration fx\n\
+donemodel fx\n";
+
+/// `mgv animate`'s lengths: an effect's whole sequence (what plays once,
+/// then once what loops, at its speed), emitters by their longest
+/// particle's life, an animation as made.
+#[test]
+fn a_moving_picture_lasts_what_plays() {
+    use mgv_stage::animate::{animation_length, effect_length, emitter_life};
+    use mgv_stage::{Mode, Play, Then};
+    let Some(gpu) = gpu() else { return };
+    let dir = scratch("lengths");
+    std::fs::write(dir.join("fx.mdl"), FX).unwrap();
+    std::fs::write(dir.join("mover.mdl"), MOVER).unwrap();
+    let mut lib = Library::open(None).unwrap();
+    lib.add_folder(&dir);
+    let mut stage = Stage::new(gpu);
+    let fx = stage.add_model(&lib, "fx", Mat4::IDENTITY).unwrap();
+    assert_eq!(effect_length(&stage, &[fx]), 0.0, "nothing plays");
+    let plays =
+        || vec![Play::new("impact", Mode::Once(Then::Hold)), Play::new("duration", Mode::Loop)];
+    stage.actor_mut(fx).unwrap().player.sequence(plays());
+    assert_eq!(effect_length(&stage, &[fx]), 3.0, "1 s, then once the 2 s it loops");
+    let a = stage.actor_mut(fx).unwrap();
+    a.player.set_speed(2.0);
+    a.player.sequence(plays());
+    assert_eq!(effect_length(&stage, &[fx]), 1.5, "at twice the speed");
+    assert_eq!(emitter_life(&stage), Some(2.5));
+    assert_eq!(animation_length(&stage, fx, "duration"), Some(2.0));
+    assert_eq!(animation_length(&stage, fx, "nothing"), None);
+    stage.clear();
+    stage.add_model(&lib, "mover", Mat4::IDENTITY).unwrap();
+    assert_eq!(emitter_life(&stage), None, "no emitters");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A moving picture's frames, drawn one by one, are the stills of the
+/// same moments, each drawn on a stage set up anew: `mgv animate`'s
+/// frame `i` is `mgv render --anim A --time i/fps`.
+#[test]
+fn a_moving_picture_s_frames_are_its_stills() {
+    use mgv_stage::headless::{self, Shot};
+    let Some(gpu) = gpu() else { return };
+    let dir = scratch("frames");
+    std::fs::write(dir.join("mover.mdl"), MOVER).unwrap();
+    let mut lib = Library::open(None).unwrap();
+    lib.open_file(&dir.join("mover.mdl")).unwrap();
+    let staged = || {
+        let mut stage = Stage::new(gpu.clone());
+        let id = stage.add_model(&lib, "mover", Mat4::IDENTITY).unwrap();
+        stage.actor_mut(id).unwrap().player.play(Some("rise"), PlayMode::Loop);
+        stage
+    };
+    let shot = Shot { size: (48, 48), fps: 4.0, game_shaders: false, ..Shot::default() };
+    let mut vp = Viewport::new(&gpu);
+    let cam =
+        shot.camera_on(0.0, &mgv_stage::animate::corners(Vec3::splat(-1.0), Vec3::splat(2.0)));
+    let mut frames = Vec::new();
+    let mut stage = staged();
+    let count = mgv_stage::animate::frame_count(&shot, 1.0);
+    assert_eq!(count, 4);
+    mgv_stage::animate::clip_each(&mut stage, &mut vp, &lib, &shot, count, &cam, |f| {
+        frames.push(f);
+        Ok::<_, ()>(())
+    })
+    .unwrap();
+    for (i, f) in frames.iter().enumerate() {
+        let mut fresh = staged();
+        let at = Shot { time: i as f32 / 4.0, ..shot.clone() };
+        headless::ready(&mut fresh, &lib, &at);
+        let still = headless::picture(&fresh, &mut vp, &lib, &at, &cam);
+        assert!(still.data == f.data, "frame {i}");
+    }
+    assert!(frames[0].data != frames[2].data, "it moves");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

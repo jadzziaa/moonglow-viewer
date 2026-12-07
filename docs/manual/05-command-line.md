@@ -1,9 +1,9 @@
 ---
 type: Manual Page
 title: The command line
-description: The mgv command-line tool - pictures, turntables, galleries, model information, decompiling, compiling and linting without a window.
+description: The mgv command-line tool - pictures, turntables, moving pictures of animations, galleries, model information, decompiling, compiling and linting without a window.
 tags: [manual, command-line, mgv]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T06:30:58Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T07:07:13Z }
 ---
 
 # The command line
@@ -25,6 +25,10 @@ mgv render plc_campfr --time 2 --transparent -o campfire.png   # a PNG with tran
 mgv render c_ghast --sky grass_clear --pitch 5 -o ghast-sky.png     # a sky around the model
 mgv turntable c_golemerald --frames 48 -o golem.png      # an animated PNG
 mgv clip nw_bandit001.utc --vfx 22 --duration 2 --fps 12 --frames fireball/ -o fireball.png
+mgv animate c_ghast -o ghast/ --size 256x256                # a GIF of each animation
+mgv animate c_ghast --anim "walk,ca1slash*" --format webp -o ghast/
+mgv animate c_ghast --vfx 4 --format mp4 -o fx/            # the effect's whole sequence (ffmpeg)
+mgv animate list:creatures.txt --format gif -o anims/      # many models
 mgv gallery placeables -o gallery/ --size 256x256
 mgv gallery "c_*" -o creatures/
 mgv sheet build/ plc_a01 "c_drg*" -o sheet.png --columns 5 # one picture, a tile each
@@ -108,6 +112,41 @@ mgv lint mymodel.mdl --notes
   their type, and the sounds type 11 names), which the viewer does not
   draw. A projectile or a beam is drawn where the row's models attach to
   the model, not in flight.
+- **Moving picture formats** (`turntable`, `clip`, `animate`): the
+  extension of the file gives the format. `.png` is an animated PNG,
+  `.gif` a GIF, and `.webp` an animated WebP (lossless). These three
+  need nothing more, and the same command gives the same bytes. `.mp4`
+  (H.264) and `.avi` (Motion JPEG) need ffmpeg. If ffmpeg is not
+  installed, `mgv` says so before it draws a frame. MP4 and AVI keep no
+  transparency, so `--transparent` does not go with them. A GIF pixel is
+  transparent or opaque: a pixel that is less than half covered becomes
+  transparent. An MP4 or AVI of an odd width or height gets one more
+  column or row of black.
+- **Moving pictures of animations** (`animate`): one file for each
+  animation of a model, its own and its supermodels', in the folder of
+  `-o` (by default, the current folder), named `NAME_ANIMATION.gif`.
+  `--format` gives the format (`gif` by default, or `webp`, `png`,
+  `mp4`, `avi`). `--anim` takes names or patterns, separated by commas
+  (`walk,ca1slash*`), and only those are drawn. Each file lasts the
+  length of its animation, from its start, at `--fps` frames a second.
+  Each animation starts on a stage that is set up again, so frame *i* is
+  the picture of `mgv render --anim ANIMATION --time` *i* `/ fps`. With
+  `--vfx`, `animate` writes one file, `NAME_vfxROW.gif`: the effects'
+  whole sequence (what each effect model plays once, then one time what
+  it loops), as long as the longest. A model with emitters gets files
+  that last at least as long as its particles live (their longest
+  `lifeExp`). The emitters run that long before the first frame, so the
+  first frame is not empty, in whole loops of the animation, so that the
+  animation starts at its start. A model with emitters and no
+  animations gets one file, `NAME.gif`, made the same way. The camera
+  does not move in a file: `--frame` fits it as for clips, for each file.
+  The source can be one model, blueprint, file, or `appearance:ROW`, or
+  many: anything that `gallery` takes (a name pattern, `2da:`, `hak:`,
+  `folder:`, `list:`, or a gallery's `manifest.json`, with its
+  cameras). `--limit` takes only the first items. If an item fails,
+  `mgv` says why and continues with the others. At the end, it fails
+  if an item failed. `--json` prints each file with its input, its
+  animation, its seconds, and its frames, and the inputs that failed.
 - **Galleries** (`gallery`): a name pattern (`plc_*`), a 2DA
   (`placeables`, `appearance`, `visualeffects`, `doors`), a hak, module or
   ERF, a folder, or a list (`list:FILE`). A list names an item a line, as

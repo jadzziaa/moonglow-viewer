@@ -14,10 +14,12 @@
 //! request gives the same image (particles use a fixed seed).
 
 pub mod actor;
+pub mod animate;
 pub mod backdrop;
 pub mod camera;
 pub mod headless;
 pub mod lighting;
+pub mod movie;
 pub mod overlay;
 pub mod posed;
 pub mod render;
@@ -41,6 +43,7 @@ pub use actor::{Actor, ActorId, Animations, Look, Placement, PlayMode, Player};
 pub use backdrop::{Backdrop, Fit};
 pub use camera::OrbitCamera;
 pub use lighting::Lighting;
+pub use mg_image::Rgba;
 pub use mg_preview::play::{Mode, Play, Then};
 pub use render::{Viewport, set_shader_cache, shader_cache_dir};
 

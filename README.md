@@ -88,6 +88,7 @@ display, and the same command gives the same bytes.
 mgv render plc_a01 -o chest.png --size 1024x1024 --view front
 mgv render appearance:6 --vfx 4 --light env:0:night -o warded.png
 mgv turntable c_golemerald --frames 48 -o golem.png      # an animated PNG
+mgv animate c_ghast -o ghast/                             # a GIF of each animation (or WebP, MP4, AVI)
 mgv gallery "c_*" -o creatures/ --size 256x256           # index.html and manifest.json
 mgv info c_wererat                                        # JSON
 mgv decompile c_golemerald -o ascii/

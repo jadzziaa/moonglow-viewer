@@ -57,8 +57,10 @@ enum Cmd {
     /// Renders a model turning once around, as an animated PNG (or frames).
     Turntable {
         input: String,
-        /// The animated PNG to write (default: NAME.png), or a folder for
-        /// numbered frames with --frames-only.
+        /// The moving picture to write, its format by its extension: .png
+        /// (animated PNG, the default: NAME.png), .gif, .webp, .mp4 or .avi
+        /// (these two through ffmpeg); or a folder for numbered frames with
+        /// --frames-only.
         #[arg(short, long)]
         output: Option<PathBuf>,
         /// How many frames.
@@ -76,8 +78,8 @@ enum Cmd {
     /// numbered frames.
     Clip {
         input: String,
-        /// The animated PNG to write (default: NAME.png, unless --frames
-        /// is given).
+        /// The moving picture to write, its format by its extension (as
+        /// turntable's; default: NAME.png, unless --frames is given).
         #[arg(short, long)]
         output: Option<PathBuf>,
         /// Also write each frame as a numbered PNG into this folder.
@@ -93,6 +95,38 @@ enum Cmd {
         frame: FramingArg,
         /// Print what was written, and each effect's facts (whether it
         /// loops, the sounds it names), as JSON.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        shot: ShotArgs,
+    },
+    /// Renders moving pictures from one camera that never moves: each of a
+    /// model's animations, one file each (`--anim` picks some), or with
+    /// `--vfx` the effects' whole sequence; a model with neither, its
+    /// emitters for their longest particle's life. One model, or many:
+    /// anything `gallery` takes. GIF, WebP and animated PNG are built
+    /// in; MP4 and AVI need ffmpeg.
+    Animate {
+        /// What to animate: a model, blueprint, file or `appearance:ROW`,
+        /// or what `gallery` takes (a name pattern, `2da:`, `hak:`,
+        /// `folder:`, `list:`).
+        source: String,
+        /// The folder to write into (default: here). Files are named
+        /// NAME_ANIMATION.EXT, NAME_vfxROW.EXT for effects, or NAME.EXT
+        /// for emitters alone.
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+        /// The file format: gif, webp, png (animated PNG), mp4 or avi.
+        #[arg(long, default_value = "gif")]
+        format: String,
+        /// What the camera is framed on, for each file: everything over
+        /// its whole length, or the model alone.
+        #[arg(long, value_enum, default_value_t = FramingArg::Clip)]
+        frame: FramingArg,
+        /// At most this many items (the first ones).
+        #[arg(long)]
+        limit: Option<usize>,
+        /// Print what was written, as JSON.
         #[arg(long)]
         json: bool,
         #[command(flatten)]
@@ -444,6 +478,9 @@ fn run(cli: Cli) -> Result<()> {
             eprintln!("{}", out.display());
         }
         Cmd::Turntable { input, output, frames, frames_only, shot } => {
+            if let (Some(o), false) = (output, frames_only) {
+                check_movie(o, shot.transparent)?;
+            }
             let mut lib = library(&cli)?;
             let (mut stage, mut vp, name) = staged(&mut lib, input, shot)?;
             let s = shot.to_shot(&lib)?;
@@ -459,11 +496,14 @@ fn run(cli: Cli) -> Result<()> {
                 eprintln!("{}", dir.display());
             } else {
                 let out = output.clone().unwrap_or_else(|| PathBuf::from(format!("{name}.png")));
-                std::fs::write(&out, headless::apng(&images, s.fps))?;
+                write_movie(&out, &images, &s)?;
                 eprintln!("{}", out.display());
             }
         }
         Cmd::Clip { input, output, frames, duration, frame, json, shot } => {
+            if let Some(o) = output {
+                check_movie(o, shot.transparent)?;
+            }
             let mut lib = library(&cli)?;
             let s = shot.to_shot(&lib)?;
             if !(duration.is_finite() && *duration > 0.0) {
@@ -508,8 +548,7 @@ fn run(cli: Cli) -> Result<()> {
                 (None, Some(_)) => None,
             };
             if let Some(out) = &animation {
-                std::fs::write(out, headless::apng(&images, s.fps))
-                    .with_context(|| format!("writing {}", out.display()))?;
+                write_movie(out, &images, &s)?;
             }
             if *json {
                 let facts = clip_json(&lib, &set, &s, count, *frame, &cam, &animation, &files);
@@ -518,6 +557,28 @@ fn run(cli: Cli) -> Result<()> {
                 for p in animation.iter().chain(frames.iter()) {
                     eprintln!("{}", p.display());
                 }
+            }
+        }
+        Cmd::Animate { source, output, format, frame, limit, json, shot } => {
+            let mut lib = library(&cli)?;
+            let dir = output.clone().unwrap_or_else(|| PathBuf::from("."));
+            let run = animate(&mut lib, source, &dir, format, *frame, *limit, shot)?;
+            if *json {
+                println!("{}", serde_json::to_string_pretty(&run.json())?);
+            } else {
+                for w in &run.written {
+                    eprintln!("{}", w.path.display());
+                }
+            }
+            if !run.failed.is_empty() {
+                let n =
+                    run.written.iter().map(|w| &w.input).collect::<std::collections::BTreeSet<_>>();
+                bail!(
+                    "{} failed ({} written): {}",
+                    run.failed.len(),
+                    n.len(),
+                    run.failed.join(", ")
+                );
             }
         }
         Cmd::Gallery { source, output, title, full, verify_cache, limit, shot } => {
@@ -855,6 +916,248 @@ fn staged(lib: &mut Library, input: &str, shot: &ShotArgs) -> Result<(Stage, Vie
     Ok((set.stage, Viewport::new(&gpu), set.name))
 }
 
+/// Frames as a moving picture in the format of `path`'s extension
+/// (`mgv_stage::movie`).
+fn write_movie(path: &Path, frames: &[mgv_stage::Rgba], shot: &Shot) -> Result<()> {
+    check_movie(path, shot.transparent)?;
+    let mut movie = mgv_stage::movie::Movie::create(path, shot.fps, mgv_stage::movie::FFMPEG)?;
+    for f in frames {
+        movie.push(f)?;
+    }
+    movie.finish()?;
+    Ok(())
+}
+
+/// Whether a moving picture can be written at `path`, before anything is
+/// drawn: its extension names a format, one with transparency where it
+/// is asked for, and ffmpeg is there for MP4 and AVI.
+fn check_movie(path: &Path, transparent: bool) -> Result<()> {
+    use mgv_stage::movie::{FFMPEG, Format, Movie};
+    let format = Format::of(path)?;
+    if transparent && !format.has_alpha() {
+        bail!(
+            "--transparent: {} keeps no transparency; write .gif, .webp or .png",
+            format.extension()
+        );
+    }
+    if format.needs_ffmpeg() {
+        // (Nothing is written before the first frame.)
+        Movie::create(path, 1.0, FFMPEG)?;
+    }
+    Ok(())
+}
+
+/// What one run of `animate` covers: an input, its name in the files'
+/// names, and how its camera is framed.
+fn animate_items(
+    lib: &mut Library,
+    source: &str,
+    limit: Option<usize>,
+) -> Result<Vec<(String, String, mgv_gallery::Frame)>> {
+    let prefixed = source.split_once(':').is_some_and(|(k, _)| k.len() > 1 && k != "appearance");
+    let path = Path::new(source);
+    let archive = path.is_file()
+        && path.extension().is_some_and(|e| {
+            ["hak", "mod", "erf", "nwm"]
+                .contains(&e.to_string_lossy().to_ascii_lowercase().as_str())
+        });
+    let many = prefixed
+        || source.contains(['*', '?'])
+        || path.is_dir()
+        || archive
+        || mgv_gallery::Table::parse(source).is_some();
+    if !many {
+        return Ok(vec![(String::new(), source.to_string(), mgv_gallery::Frame::Subject)]);
+    }
+    let src = mgv_gallery::Source::parse(source)?;
+    let mut items = mgv_gallery::select(lib, &src)?;
+    if let Some(n) = limit {
+        items.truncate(n);
+    }
+    if items.is_empty() {
+        bail!("{source}: nothing to animate");
+    }
+    Ok(items.into_iter().map(|i| (i.id, i.what.input(), i.frame)).collect())
+}
+
+/// `mgv animate`: each item's moving pictures, written into `dir` as they
+/// are drawn. An item that fails is said and the rest go on.
+#[allow(clippy::too_many_arguments)]
+fn animate(
+    lib: &mut Library,
+    source: &str,
+    dir: &Path,
+    format: &str,
+    framing: FramingArg,
+    limit: Option<usize>,
+    shot: &ShotArgs,
+) -> Result<Animated> {
+    use mgv_stage::movie::Format;
+    let format = Format::named(format)
+        .map_err(|_| anyhow!("--format {format}: gif, webp, png (animated PNG), mp4 or avi"))?;
+    check_movie(Path::new(&format!("x.{}", format.extension())), shot.transparent)?;
+    let s = shot.to_shot(lib)?;
+    let items = animate_items(lib, source, limit)?;
+    std::fs::create_dir_all(dir).with_context(|| dir.display().to_string())?;
+    let gpu = mg_render::Gpu::headless().ok_or_else(|| anyhow!("no GPU adapter found"))?;
+    let mut vp = Viewport::new(&gpu);
+    let mut run = Animated { format, fps: s.fps, written: Vec::new(), failed: Vec::new() };
+    for (id, input, frame) in &items {
+        match animate_one(lib, &gpu, &mut vp, input, id, frame, dir, format, framing, shot, &s) {
+            Ok(done) => run.written.extend(done),
+            Err(e) => {
+                eprintln!("mgv: {input}: {e:#}");
+                run.failed.push(input.clone());
+            }
+        }
+    }
+    shader_warnings(vp.shader_failures());
+    Ok(run)
+}
+
+/// What a run of `animate` wrote, and the inputs that failed.
+struct Animated {
+    format: mgv_stage::movie::Format,
+    fps: f32,
+    written: Vec<Written>,
+    failed: Vec<String>,
+}
+
+impl Animated {
+    /// `animate --json`.
+    fn json(&self) -> serde_json::Value {
+        let files: Vec<_> = (self.written.iter())
+            .map(|w| {
+                serde_json::json!({ "file": w.path, "input": w.input, "animation": w.shows,
+                                    "seconds": w.seconds, "frames": w.frames })
+            })
+            .collect();
+        serde_json::json!({ "format": self.format.extension(), "fps": self.fps,
+                            "files": files, "failed": self.failed })
+    }
+}
+
+/// A file written by `animate`: what it shows (an animation's name,
+/// `vfx` or `emitters`), its seconds and frames.
+#[derive(Debug, Clone, PartialEq)]
+struct Written {
+    path: PathBuf,
+    input: String,
+    shows: String,
+    seconds: f32,
+    frames: usize,
+}
+
+/// One item's moving pictures: each animation (on a stage set up anew
+/// for each, so each starts as `mgv render --anim` starts it), or the
+/// effects' sequence, or the emitters. Each is drawn twice, once to find
+/// where everything goes and once from a camera fitted to all of it.
+#[allow(clippy::too_many_arguments)]
+fn animate_one(
+    lib: &mut Library,
+    gpu: &mg_render::Gpu,
+    vp: &mut Viewport,
+    input: &str,
+    id: &str,
+    frame: &mgv_gallery::Frame,
+    dir: &Path,
+    format: mgv_stage::movie::Format,
+    framing: FramingArg,
+    shot: &ShotArgs,
+    s: &Shot,
+) -> Result<Vec<Written>> {
+    use mgv_stage::animate::{animation_length, clip_each, corners, effect_length, emitter_life};
+    let still = ShotArgs { anim: None, ..shot.clone() };
+    let first = staged_on(gpu, lib, input, &still, true)?;
+    let name = if id.is_empty() { first.name.clone() } else { id.to_string() };
+    let base = first.stage.actors().first().map(|_| mgv_stage::ActorId(0));
+    // What to draw: (the file's suffix, what it shows, the animation to
+    // play, seconds of it, seconds to fill emitters first).
+    let mut plays: Vec<(String, String, Option<String>, f32, f32)> = Vec::new();
+    let effects: Vec<mgv_stage::ActorId> =
+        first.effects.iter().flat_map(|e| e.actors.iter().copied()).collect();
+    let emitters = emitter_life(&first.stage);
+    if !shot.vfx.is_empty() {
+        let length = effect_length(&first.stage, &effects);
+        let (length, fill) = match (length > 0.0, emitters) {
+            (true, _) => (length, 0.0),
+            (false, Some(l)) => (l, l),
+            (false, None) => bail!("its effects play nothing and have no emitters"),
+        };
+        let rows: Vec<String> = shot.vfx.iter().map(u32::to_string).collect();
+        plays.push((format!("_vfx{}", rows.join("_")), "vfx".into(), None, length, fill));
+    } else {
+        let patterns: Vec<&str> =
+            shot.anim.iter().flat_map(|a| a.split(',')).map(str::trim).collect();
+        let names: Vec<String> = base
+            .and_then(|b| first.stage.actor(b))
+            .map(|a| a.animations.names().map(str::to_string).collect())
+            .unwrap_or_default();
+        let picked: Vec<&String> = names
+            .iter()
+            .filter(|n| patterns.is_empty() || patterns.iter().any(|p| mgv_gallery::matches(p, n)))
+            .collect();
+        if !patterns.is_empty() && picked.is_empty() {
+            bail!("no animation matches {} (it has: {})", patterns.join(","), names.join(", "));
+        }
+        for p in patterns.iter().filter(|p| !names.iter().any(|n| mgv_gallery::matches(p, n))) {
+            eprintln!("mgv: {input}: no animation matches {p}");
+        }
+        for n in picked {
+            let length = base.and_then(|b| animation_length(&first.stage, b, n)).unwrap_or(0.0);
+            if length <= 0.0 {
+                continue;
+            }
+            // (With emitters, at least as long as a particle lives, after
+            // as long to fill: in whole loops of the animation, which then
+            // starts where it starts alone.)
+            let (seconds, fill) = match emitters {
+                Some(l) => (length.max(l), (l / length).ceil() * length),
+                None => (length, 0.0),
+            };
+            plays.push((format!("_{n}"), n.clone(), Some(n.clone()), seconds, fill));
+        }
+        if plays.is_empty() {
+            match emitters {
+                Some(l) => plays.push((String::new(), "emitters".into(), None, l, l)),
+                None => bail!("it has no animations and no emitters"),
+            }
+        }
+    }
+    drop(first);
+    let mut out = Vec::new();
+    for (suffix, what, anim, seconds, fill) in plays {
+        let args = ShotArgs { anim: anim.clone(), ..shot.clone() };
+        let at = Shot { time: s.time + fill, ..s.clone() };
+        let count = mgv_stage::animate::frame_count(&at, seconds);
+        let cam = match *frame {
+            mgv_gallery::Frame::Camera(c) => c,
+            mgv_gallery::Frame::Box(lo, hi) => {
+                let set = staged_on(gpu, lib, input, &args, false)?;
+                at.camera_on(set.stage.front, &corners(lo, hi))
+            }
+            mgv_gallery::Frame::Subject => {
+                let mut set = staged_on(gpu, lib, input, &args, false)?;
+                let fx: Vec<mgv_stage::ActorId> =
+                    set.effects.iter().flat_map(|e| e.actors.iter().copied()).collect();
+                let f = match framing {
+                    FramingArg::Clip => headless::Framing::Clip,
+                    FramingArg::Model => headless::Framing::Model,
+                };
+                let points = headless::clip_points(&mut set.stage, lib, &at, count, f, &fx);
+                at.camera_on(set.stage.front, &points)
+            }
+        };
+        let mut set = staged_on(gpu, lib, input, &args, false)?;
+        let path = dir.join(format!("{name}{suffix}.{}", format.extension()));
+        let mut movie = mgv_stage::movie::Movie::create(&path, at.fps, mgv_stage::movie::FFMPEG)?;
+        clip_each(&mut set.stage, vp, lib, &at, count, &cam, |img| movie.push(&img))?;
+        let path = movie.finish()?;
+        out.push(Written { path, input: input.to_string(), shows: what, seconds, frames: count });
+    }
+    Ok(out)
+}
+
 /// A stage set up for a picture.
 struct Staged {
     stage: Stage,
@@ -1104,7 +1407,9 @@ mod tests {
 
     use mgv_library::Library;
 
-    use super::{Cli, Cmd, plt_colors, textures};
+    use std::path::Path;
+
+    use super::{Cli, Cmd, FramingArg, animate, animate_items, plt_colors, textures};
 
     /// A door: a mesh with a 3D tool's default material, one with a
     /// texture found nowhere, and an emitter whose chunk model is drawn
@@ -1154,6 +1459,146 @@ mod tests {
         assert_eq!(names, ["scr_gone", "scr_puff", "scr_rock", "scr_zgone"]);
         assert_eq!(missing, ["scr_gone", "scr_zgone"], "sorted, not in the order met");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A model with two animations, `rise` (1 s) and `sway` (0.5 s).
+    const WALKER: &str = "newmodel walker\nsetsupermodel walker NULL\nclassification character\n\
+        beginmodelgeom walker\nnode dummy walker\n  parent NULL\nendnode\n\
+        node trimesh tri\n  parent walker\n  diffuse 1 1 1\n  verts 3\n    0 0 0\n    1 0 0\n    0 1 0\n\
+          faces 1\n    0 1 2 1 0 0 0 0\nendnode\nendmodelgeom walker\n\
+        newanim rise walker\n  length 1\n  transtime 0\n  node dummy walker\n    parent NULL\n  endnode\n\
+          node trimesh tri\n    parent walker\n    positionkey\n      0 0 0 0\n      1 0 0 1\n    endlist\n  endnode\n\
+        doneanim rise walker\n\
+        newanim sway walker\n  length 0.5\n  transtime 0\n  node dummy walker\n    parent NULL\n  endnode\n\
+        doneanim sway walker\n\
+        donemodel walker\n";
+
+    /// `mgv animate`: a file per animation, named for it, as many frames
+    /// as it lasts; `--anim` picks by pattern; an item of a list that
+    /// fails is said and the others are written; the format by name, and
+    /// no transparency where it keeps none.
+    #[test]
+    fn animate_writes_a_file_per_animation() {
+        mg_testkit::gpu::hold();
+        if mg_render::Gpu::headless().is_none() {
+            eprintln!("skipped: no GPU adapter");
+            return;
+        }
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/test-output/animate");
+        let _ = std::fs::remove_dir_all(&dir);
+        let models = dir.join("models");
+        std::fs::create_dir_all(&models).unwrap();
+        std::fs::write(models.join("walker.mdl"), WALKER).unwrap();
+        let mut lib = Library::open(None).unwrap();
+        lib.add_folder(&models);
+        let args = |extra: &[&str]| {
+            let mut a = vec!["mgv", "animate", "walker", "--size", "32x32", "--fps", "10"];
+            a.extend(extra);
+            let cli = Cli::try_parse_from(a).unwrap();
+            let Cmd::Animate { shot, .. } = cli.cmd else { panic!("not animate") };
+            shot
+        };
+        let out = dir.join("gif");
+        let run =
+            animate(&mut lib, "walker", &out, "gif", FramingArg::Clip, None, &args(&[])).unwrap();
+        let got: Vec<(String, usize)> = (run.written.iter())
+            .map(|w| (w.path.file_name().unwrap().to_string_lossy().into_owned(), w.frames))
+            .collect();
+        assert_eq!(got, [("walker_rise.gif".into(), 10), ("walker_sway.gif".into(), 5)]);
+        assert!(run.written.iter().all(|w| w.path.is_file()));
+        assert_eq!(run.json()["files"][1]["animation"], "sway");
+        let webp = dir.join("webp");
+        let run = animate(
+            &mut lib,
+            "walker",
+            &webp,
+            "WebP",
+            FramingArg::Clip,
+            None,
+            &args(&["--anim", "s*"]),
+        )
+        .unwrap();
+        assert_eq!(run.written.len(), 1);
+        assert_eq!(run.written[0].path, webp.join("walker_sway.webp"));
+        // A list: the model, and one that is not there.
+        let list = dir.join("list.txt");
+        std::fs::write(&list, "walker\nnonesuch\n").unwrap();
+        let source = format!("list:{}", list.display());
+        let run = animate(
+            &mut lib,
+            &source,
+            &dir.join("list"),
+            "png",
+            FramingArg::Clip,
+            None,
+            &args(&[]),
+        )
+        .unwrap();
+        assert_eq!(run.failed, ["nonesuch"]);
+        assert_eq!(run.written.len(), 2, "the model's files are written");
+        let e = animate(&mut lib, "walker", &out, "jpg", FramingArg::Clip, None, &args(&[]));
+        assert!(e.err().unwrap().to_string().contains("gif, webp, png"));
+        let e = animate(
+            &mut lib,
+            "walker",
+            &out,
+            "avi",
+            FramingArg::Clip,
+            None,
+            &args(&["--transparent"]),
+        );
+        assert!(e.err().unwrap().to_string().contains("no transparency"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The game's own: an effect's file lasts its whole sequence (the
+    /// sequence's length, at the frames a second asked for), a campfire's
+    /// animations at least as long as its flames live.
+    #[test]
+    fn animate_takes_lengths_from_the_game_s_models() {
+        let root = mg_testkit::corpus!();
+        mg_testkit::gpu::hold();
+        if mg_render::Gpu::headless().is_none() {
+            return;
+        }
+        let dir =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/test-output/animate-game");
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut lib = Library::open(Some(mg_resman::GameInstall::new(root, None, "en"))).unwrap();
+        let args = |extra: &[&str]| {
+            let mut a = vec!["mgv", "animate", "x", "--size", "48x48", "--fps", "10"];
+            a.extend(extra);
+            let Cmd::Animate { shot, .. } = Cli::try_parse_from(a).unwrap().cmd else { panic!() };
+            shot
+        };
+        // (visualeffects.2da row 4: a duration effect on the target.)
+        let fx = args(&["--vfx", "4"]);
+        let run = animate(&mut lib, "c_ghast", &dir, "gif", FramingArg::Clip, None, &fx).unwrap();
+        assert_eq!(run.written.len(), 1);
+        let w = &run.written[0];
+        assert_eq!(w.path, dir.join("c_ghast_vfx4.gif"));
+        assert!(w.seconds > 0.0 && w.frames == (w.seconds * 10.0).round() as usize, "{w:?}");
+        let fire = args(&["--anim", "on"]);
+        let run =
+            animate(&mut lib, "plc_campfr", &dir, "webp", FramingArg::Clip, None, &fire).unwrap();
+        let w = &run.written[0];
+        assert_eq!(w.path, dir.join("plc_campfr_on.webp"));
+        assert!(w.seconds >= 0.5, "as long as its flames live: {w:?}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// What `animate` takes as many items, and as one.
+    #[test]
+    fn animate_takes_one_or_many() {
+        let mut lib = Library::open(None).unwrap();
+        let one = animate_items(&mut lib, "plc_a01", None).unwrap();
+        assert_eq!(one, [(String::new(), "plc_a01".to_string(), mgv_gallery::Frame::Subject)]);
+        for single in ["nw_chicken.utc", "appearance:6", "c_ghast.mdl"] {
+            assert_eq!(animate_items(&mut lib, single, None).unwrap().len(), 1, "{single}");
+        }
+        // (Many: a list, a pattern; with no game, a pattern finds nothing.)
+        assert!(animate_items(&mut lib, "plc_*", None).is_err());
+        assert!(animate_items(&mut lib, "list:/nonexistent/list.txt", None).is_err());
     }
 
     /// The stock door `dwc_gen_02` lists what the toolset's Appearance

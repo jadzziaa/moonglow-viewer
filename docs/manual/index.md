@@ -12,5 +12,5 @@ The user manual, a chapter per file, also built into the program (Help › User 
 * [The window](02-the-window.md) - The window's shell (Top Bar, Left, Right and Bottom Docks, editor area, Status Bar), how it gives way in small and wide windows, its panels and the keys.
 * [Editing models](03-editing-models.md) - The ASCII editor with its live reload and problem list, decompiling compiled models, and compiling with the game's compiler or nwnmdlcomp.
 * [Lighting and visual effects](04-lighting-and-effects.md) - Lighting a model as the game does (studio, area presets, custom area) and applying the game's visual effects and emitters to it.
-* [The command line](05-command-line.md) - The mgv command-line tool - pictures, turntables, galleries, model information, decompiling, compiling and linting without a window.
+* [The command line](05-command-line.md) - The mgv command-line tool - pictures, turntables, moving pictures of animations, galleries, model information, decompiling, compiling and linting without a window.
 * [Troubleshooting](06-troubleshooting.md) - Common problems (game not found, missing textures, differences from the game, compile failures, crashes) and what to do about them.

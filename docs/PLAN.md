@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T06:30:58Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T07:07:13Z }
 ---
 
 # Moonglow Viewer: Plan
@@ -1836,3 +1836,68 @@ side column only darkens, with no step, down to the background; it fails
 with the floor too wide or missing) and `a_sky_box_from_skyboxes_2da`;
 `app.rs`'s `a_sky_from_the_popover`; the command line's
 `a_sky_s_arguments`; `screens.rs`'s `sky`.
+
+### 10.21 Moving pictures of animations, effects and emitters (V1, 0.8, 2026-12-07)
+
+The owner's rulings TR-V1 A (GIF and WebP built in, MP4 and AVI through
+ffmpeg where it is installed) and V1-set A (one file per animation, in a
+folder; no combined file). `mgv animate SOURCE -o DIR` writes, for each
+item: one file per animation of the model (its own and its supermodels'),
+`--anim` picking by name or pattern; with `--vfx`, the effects' whole
+sequence in one file; a model with neither animations nor effects, its
+emitters. No toolset change.
+
+- **Lengths** (`mgv_stage::animate`). An animation as made. An effect:
+  for each of its models, what `mg_preview::vfx::sequence` started it on
+  (`Player`'s current play and queue): what it plays once, then once
+  what it loops, at the player's speed; the longest. Emitters: the
+  longest `lifeExp` of the shown models' emitters (-1, forever, or none
+  as 1 s; kept to 0.5–10 s), after as long again to fill, so the first
+  frame is not empty. With emitters, an animation's file lasts at least
+  that long, its fill in whole loops of the animation so it starts where
+  it starts alone: the campfire's `on` and `off` are one-frame poses, and
+  its flames are the emitters, which start empty.
+- **Fresh state.** Each animation is drawn on a stage set up anew
+  (`staged_on` with `--anim`), so no blend over `transtime` or particle
+  is carried from the one before, and frame *i* is `mgv render --anim A
+  --time i/fps` (`a_moving_picture_s_frames_are_its_stills`). Each file is
+  drawn twice, once to fit the camera to everything over its length, as
+  clips are (`--frame`), once for the frames.
+- **Streaming.** `animate::clip_each` gives each frame to a
+  `movie::Movie` as it is drawn, so a creature's 172 animations are never
+  held at once. GIF frames are written as they come; WebP and animated
+  PNG keep the encoded or raw frames to the end (their headers count
+  them).
+- **Formats** (`mgv_stage::movie`), by extension for `turntable` and
+  `clip` too (`headless::apng` is gone). GIF: the `gif` crate (0.14, MIT
+  or Apache-2.0), each frame quantized on its own (NeuQuant), disposed
+  to the background so transparent frames do not pile up, a pixel less
+  than half covered transparent. WebP: `image-webp` (0.2, MIT or
+  Apache-2.0, pure Rust) encodes each frame lossless as a still, and
+  the viewer writes the animation's container (`VP8X`, `ANIM`, an `ANMF`
+  per frame covering the canvas, not blended): libwebp's C library
+  (`webp-animation`) would have made the Windows, macOS and Flatpak
+  builds compile C. Lossless files are larger than lossy ones;
+  image-webp's lossy encoder could give a `--quality` later. Frame times
+  are kept in each format's unit (GIF's hundredths, WebP's and APNG's
+  thousandths) with the rounding carried, so a loop lasts its length.
+  MP4 (libx264, yuv420p) and AVI (Motion JPEG) through ffmpeg, which
+  takes raw RGBA on its input; an odd side is padded to even; ffmpeg not
+  found is said before any frame is drawn, and one that fails gives its
+  last lines (a build without H.264 says so there). MP4 and AVI refuse
+  `--transparent`.
+- **Bulk.** The source is anything `gallery` takes (`Source::parse`,
+  `select`; a manifest's cameras kept), else one input. An item that
+  fails is said and the rest are drawn; the run fails at the end.
+
+Tests: `movie::tests` (each format read back: GIF and WebP pixels and
+delays, the same bytes twice, APNG delays; ffmpeg missing said; with
+ffmpeg, an MP4 and an AVI of an odd size read by ffprobe), checked once
+by Pillow as an independent reader; `stage.rs`'s
+`a_moving_picture_lasts_what_plays` and
+`a_moving_picture_s_frames_are_its_stills`; the command line's
+`animate_writes_a_file_per_animation` (names, frame counts, `--anim`
+patterns, a list with an item that fails, formats),
+`animate_takes_one_or_many` and
+`animate_takes_lengths_from_the_game_s_models` (an effect's file, the
+campfire's flames).
