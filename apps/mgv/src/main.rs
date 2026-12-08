@@ -281,6 +281,15 @@ struct AreaArgs {
     /// The area's fog.
     #[arg(long)]
     fog: bool,
+    /// Light the area with an even working light in place of its own, as
+    /// the toolset's area view with its lighting switched off: for review
+    /// sheets of dark interiors.
+    #[arg(long)]
+    even_light: bool,
+    /// Brighten the picture by this many stops (1: twice the light; -1:
+    /// half). 0, the default, is true to the game.
+    #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+    exposure: f32,
     /// Background color around the area: R,G,B in 0–1 (gamma space), or
     /// green, blue or magenta (default: the area's own).
     #[arg(long)]
@@ -313,6 +322,8 @@ impl AreaArgs {
             fade: !self.no_fade,
             night: (self.night || self.day).then_some(self.night),
             fog: self.fog,
+            even_light: self.even_light,
+            exposure: self.exposure.clamp(-8.0, 8.0),
         })
     }
 }
@@ -1888,7 +1899,12 @@ mod tests {
             (a.shot.yaw, a.shot.pitch, a.shot.size),
             (Some(-90.0), Some(90.0), (1024, 1024))
         );
-        assert!(a.fade && !a.objects && !a.fog);
+        assert!(a.fade && !a.objects && !a.fog && !a.even_light);
+        assert_eq!(a.exposure, 0.0, "true to the game");
+        let lit = shot(&["--even-light", "--exposure", "-1.5"]).unwrap();
+        assert!(lit.even_light);
+        assert_eq!(lit.exposure, -1.5);
+        assert_eq!(shot(&["--exposure", "20"]).unwrap().exposure, 8.0, "kept to 8 stops");
         assert_eq!(a.night, None);
         assert_eq!(shot(&["--night"]).unwrap().night, Some(true));
         assert_eq!(shot(&["--day"]).unwrap().night, Some(false));
@@ -1930,6 +1946,13 @@ mod tests {
         let first = &a.picture.data[..4];
         assert!(a.picture.data.chunks(4).any(|p| p != first), "not one color");
         assert_eq!(draw("prisonmainfloor", &[]).unwrap().picture, a.picture, "the same each time");
+        // Pitched, what the tiles show fills the picture across its
+        // longer side and stands in its middle.
+        let pitched = draw("prisonmainfloor", &["--pitch", "55", "--yaw", "-60"]).unwrap();
+        let (x0, y0, x1, y1) = mgv_stage::area::shown_box(&pitched.picture, [0, 0, 0]).unwrap();
+        let fill = ((x1 - x0) / 2.0).max((y1 - y0) / 2.0);
+        assert!(fill > 0.85, "fills the picture: {fill}");
+        assert!(((x0 + x1) / 2.0).abs() < 0.1 && ((y0 + y1) / 2.0).abs() < 0.1, "centered");
         let with = draw("prisonmainfloor", &["--objects"]).unwrap();
         assert!(with.objects > 0);
         assert_ne!(with.picture, a.picture);

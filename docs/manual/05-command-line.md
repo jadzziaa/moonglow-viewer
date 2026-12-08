@@ -3,7 +3,7 @@ type: Manual Page
 title: The command line
 description: The mgv command-line tool - pictures, turntables, moving pictures of animations, whole areas, galleries, model information, decompiling, compiling and linting without a window.
 tags: [manual, command-line, mgv]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T04:18:12Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T10:13:28Z }
 ---
 
 # The command line
@@ -161,9 +161,11 @@ mgv lint mymodel.mdl --notes
   above all of it. AREA is the area's resource name (`m1_inn`), not its
   name in the toolset. By default the camera looks straight down
   (`--pitch 90`) with north at the top (`--yaw -90`); `--pitch 55` is the
-  toolset's view of a new area. `--zoom` and `--size` (1024x1024 by
-  default) are as for `render`. The camera frames the tiles, so
-  `--objects` does not move it. `--objects` draws the placed creatures,
+  toolset's view of a new area. `--zoom` and `--size` (1024x1024 by default) are as for `render`. The camera
+  frames what the tiles show from its angle, so a pitched picture is
+  filled as a model's is: tiles drawn black, as the margins of
+  interiors often are, are left out of the framing, and `--objects` does
+  not move the camera. `--objects` draws the placed creatures,
   doors, placeables, and items (never the markers of waypoints,
   triggers, sounds, encounters, and stores). The parts of tiles that fade
   in the game when the camera is behind them (roofs, vaults, timbers, and
@@ -174,7 +176,14 @@ mgv lint mymodel.mdl --notes
   area shows first). `--fog` adds the area's fog, `--time` runs the
   tiles' animations, `--key-light` adds a light at the camera, and
   `--background` sets the color around the area (by default, the
-  area's own). The game's shaders draw, as for `render`
+  area's own). For review sheets of dark interiors, `--exposure STOPS`
+  makes the picture brighter (`1` doubles the light, `-1` halves it;
+  `0`, the default, is true to the game), and `--even-light` lights the
+  area with an even working light in place of its own, as the toolset's
+  area view does with its lighting off: hard shadows go, dark textures
+  stay dark. A door in a wall that faces away from the camera is hidden
+  by that wall, and from straight above a door shows only its edge: to
+  see a door in the south wall, look from the north (`--yaw 90`). The game's shaders draw, as for `render`
   (`--no-game-shaders` for Moonglow's own).
 - **Galleries** (`gallery`): a name pattern (`plc_*`), a 2DA
   (`placeables`, `appearance`, `visualeffects`, `doors`), a hak, module or

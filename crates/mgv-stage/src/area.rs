@@ -37,11 +37,26 @@ pub struct AreaShot {
     pub night: Option<bool>,
     /// The area's fog.
     pub fog: bool,
+    /// Lit by an even working light in place of the area's own, as the
+    /// toolset's area view with its lighting off (Aurora's lighting
+    /// switched off): a dark interior shows.
+    pub even_light: bool,
+    /// Brightness in stops: the picture's light times 2 to this power (0:
+    /// as drawn, true to the game).
+    pub exposure: f32,
 }
 
 impl Default for AreaShot {
     fn default() -> AreaShot {
-        AreaShot { shot: Shot::default(), objects: false, fade: true, night: None, fog: false }
+        AreaShot {
+            shot: Shot::default(),
+            objects: false,
+            fade: true,
+            night: None,
+            fog: false,
+            even_light: false,
+            exposure: 0.0,
+        }
     }
 }
 
@@ -75,6 +90,7 @@ pub fn view(area: &AreaModel, a: &AreaShot) -> View {
         night: a.night.unwrap_or_else(|| area.lighting.night_by_default()),
         fog: a.fog,
         fade: a.fade,
+        lit: !a.even_light,
         sky: false,
         border: false,
         ..View::of(area)
@@ -105,6 +121,103 @@ pub fn frame_points(area: &AreaModel) -> Vec<Vec3> {
     points
 }
 
+/// The points the camera frames when the tiles draw something: the
+/// corners of each mesh's bounds as its tile places it, so empty tiles
+/// and the margins of the grid are left out of the picture. The scene is
+/// the tiles' alone, so that the objects drawn or not keep one camera.
+pub fn drawn_points(scene: &mg_render::Scene) -> Vec<Vec3> {
+    let mut points = Vec::new();
+    for i in &scene.instances {
+        for m in &i.model.meshes {
+            let node = i.model.rest.get(m.node).copied().unwrap_or(glam::Mat4::IDENTITY);
+            let world = i.transform * node;
+            for c in 0..8 {
+                let pick = |bit: usize, lo: f32, hi: f32| if c & bit == 0 { lo } else { hi };
+                let local = Vec3::new(
+                    pick(1, m.min.x, m.max.x),
+                    pick(2, m.min.y, m.max.y),
+                    pick(4, m.min.z, m.max.z),
+                );
+                let p = world.transform_point3(local);
+                if p.is_finite() {
+                    points.push(p);
+                }
+            }
+        }
+    }
+    points
+}
+
+/// The side of the pictures the camera is fitted on, pixels.
+const FIT_SIDE: u32 = 320;
+/// How many times the camera is fitted to what it shows (twice: the
+/// second takes in what the perspective of the first moved).
+const FIT_PASSES: usize = 2;
+/// How much of the picture what is shown fills, across its longer side.
+pub const FILL: f32 = 0.94;
+
+/// The box of a picture's pixels that differ from the background by more
+/// than a little, in normalized device coordinates (x right and y up,
+/// -1 to 1): `(x0, y0, x1, y1)`; `None` where nothing differs.
+pub fn shown_box(picture: &Rgba, background: [u8; 3]) -> Option<(f32, f32, f32, f32)> {
+    let (w, h) = (picture.width as usize, picture.height as usize);
+    let (mut x0, mut y0, mut x1, mut y1) = (usize::MAX, usize::MAX, 0, 0);
+    for (i, p) in picture.data.as_chunks::<4>().0.iter().enumerate() {
+        if (0..3).any(|c| p[c].abs_diff(background[c]) > 3) {
+            let (x, y) = (i % w, i / w);
+            (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1));
+        }
+    }
+    (x0 < x1).then(|| {
+        let nx = |x: usize| x as f32 / w as f32 * 2.0 - 1.0;
+        let ny = |y: usize| 1.0 - y as f32 / h as f32 * 2.0;
+        (nx(x0), ny(y1), nx(x1), ny(y0))
+    })
+}
+
+/// The camera moved across the view and nearer or farther so that what
+/// fills `shown` (a box in its picture, as [`shown_box`] gives) is in
+/// the middle and fills [`FILL`] of the picture, its angle kept.
+pub fn reframed(cam: OrbitCamera, aspect: f32, shown: (f32, f32, f32, f32)) -> OrbitCamera {
+    let (x0, y0, x1, y1) = shown;
+    let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+    let extent = ((x1 - x0) / 2.0).max((y1 - y0) / 2.0) / FILL;
+    let (yaw, pitch) = (cam.yaw, cam.pitch);
+    let dir = Vec3::new(pitch.cos() * yaw.cos(), pitch.cos() * yaw.sin(), pitch.sin());
+    let right = Vec3::Z.cross(dir).normalize_or_zero();
+    let up = dir.cross(right);
+    let half_h = cam.distance * (cam.fov_y / 2.0).tan();
+    let half_w = half_h * aspect;
+    OrbitCamera {
+        target: cam.target + right * cx * half_w + up * cy * half_h,
+        distance: cam.distance * extent.clamp(0.05, 4.0),
+        ..cam
+    }
+}
+
+/// Brightens (or darkens) a picture by `stops`: each color's light, in
+/// linear terms, times 2 to that power, kept to white; alpha as it is.
+pub fn exposed(picture: &mut Rgba, stops: f32) {
+    if stops == 0.0 || !stops.is_finite() {
+        return;
+    }
+    let gain = 2f32.powf(stops);
+    let table: Vec<u8> = (0..=255u8)
+        .map(|v| {
+            let c = f32::from(v) / 255.0;
+            let lin = if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) };
+            let l = (lin * gain).min(1.0);
+            let s = if l <= 0.0031308 { l * 12.92 } else { 1.055 * l.powf(1.0 / 2.4) - 0.055 };
+            (s * 255.0).round() as u8
+        })
+        .collect();
+    for p in picture.data.as_chunks_mut::<4>().0 {
+        for c in &mut p[..3] {
+            *c = table[usize::from(*c)];
+        }
+    }
+}
+
 /// The camera of a shot over the area: from above (north up) unless the
 /// shot's yaw and pitch turn it, as close as shows every point.
 pub fn area_camera(shot: &Shot, points: &[Vec3]) -> OrbitCamera {
@@ -129,7 +242,32 @@ pub fn area_picture(
     let area = area_model(game, are, git)?;
     let scene = AreaScene::new(gpu, game, &area);
     let view = view(&area, a);
-    let cam = area_camera(&a.shot, &frame_points(&area));
+    let tiles_only = View { show: [false; 9], ..view };
+    let mut points = drawn_points(&scene.scene(&area, &tiles_only));
+    if points.is_empty() {
+        points = frame_points(&area);
+    }
+    let mut cam = area_camera(&Shot { zoom: 1.0, ..a.shot.clone() }, &points);
+    // (Fitted again to what the tiles show: a tile drawn black, as the
+    // margins of interiors are, is no part of the picture.)
+    let (w, h) = a.shot.size;
+    let small = ((w * FIT_SIDE / w.max(h)).max(8), (h * FIT_SIDE / w.max(h)).max(8));
+    let aspect = w as f32 / h as f32;
+    let mut tiles = scene.scene(&area, &tiles_only);
+    if let Some(bg) = a.shot.background {
+        tiles.background = bg;
+    }
+    let bg = tiles.background.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8);
+    let renderer = viewport.renderer();
+    renderer.game_shaders = a.shot.game_shaders;
+    renderer.game_background = false;
+    for _ in 0..FIT_PASSES {
+        let targets = viewport.draw(gpu, &game.resman, &tiles, &cam.camera(), small);
+        let seen = gpu.read_rgba(&targets.color);
+        let Some(shown) = shown_box(&seen, bg) else { break };
+        cam = reframed(cam, aspect, shown);
+    }
+    cam.distance *= a.shot.zoom.max(0.01);
     let camera = cam.camera();
     let mut drawn = scene.scene(&area, &view);
     // (The tiles' emitters, torches' flames and hearths' smoke, as the
@@ -145,7 +283,8 @@ pub fn area_picture(
     renderer.game_shaders = a.shot.game_shaders;
     renderer.game_background = false;
     let targets = viewport.draw(gpu, &game.resman, &drawn, &camera, a.shot.size);
-    let picture = gpu.read_rgba(&targets.color);
+    let mut picture = gpu.read_rgba(&targets.color);
+    exposed(&mut picture, a.exposure);
     Ok(AreaPicture {
         picture,
         tiles: area.tiles.len(),
@@ -186,5 +325,89 @@ mod tests {
             let (west, east) = (seen(Vec3::new(0.0, 15.0, 0.0)), seen(Vec3::new(20.0, 15.0, 0.0)));
             assert!(east.x > west.x, "east right");
         }
+    }
+
+    /// The box of what differs from the background, in device
+    /// coordinates (y up); none in a picture of the background alone.
+    #[test]
+    fn the_shown_box_is_what_differs_from_the_background() {
+        let mut p = Rgba::new(10, 10);
+        for px in p.data.as_chunks_mut::<4>().0 {
+            px.copy_from_slice(&[20, 20, 20, 255]);
+        }
+        assert_eq!(shown_box(&p, [20, 20, 20]), None);
+        // Pixels (2, 1) and (6, 4): columns 2 to 7, rows 1 to 5.
+        for (x, y) in [(2, 1), (6, 4)] {
+            p.data[(y * 10 + x) * 4..][..3].copy_from_slice(&[40, 20, 20]);
+        }
+        let b = shown_box(&p, [20, 20, 20]).unwrap();
+        let near = |a: f32, b: f32| (a - b).abs() < 1e-6;
+        assert!(near(b.0, -0.6) && near(b.2, 0.4), "{b:?}");
+        assert!(near(b.1, 0.0) && near(b.3, 0.8), "y up: {b:?}");
+        // (A difference of 3 or less is the background's.)
+        p.data[0] = 23;
+        assert_eq!(shown_box(&p, [20, 20, 20]), Some(b));
+    }
+
+    /// Points that fill the middle of a pitched picture loosely and off
+    /// its center fill it, centered, after the camera is reframed on them.
+    #[test]
+    fn a_pitched_view_is_reframed_on_what_it_shows() {
+        let room: Vec<Vec3> = [(12.0, 10.0), (28.0, 10.0), (12.0, 30.0), (28.0, 30.0)]
+            .into_iter()
+            .flat_map(|(x, y)| [Vec3::new(x, y, 0.0), Vec3::new(x, y, 3.0)])
+            .collect();
+        let grid: Vec<Vec3> = [(0.0, 0.0), (40.0, 0.0), (0.0, 40.0), (40.0, 40.0)]
+            .map(|(x, y)| Vec3::new(x, y, 0.0))
+            .to_vec();
+        let size = (800, 600);
+        let aspect = 800.0 / 600.0;
+        let shot = Shot { size, yaw: Some(-60.0), pitch: Some(55.0), ..Shot::default() };
+        let boxed = |cam: &OrbitCamera| {
+            let c = cam.camera();
+            let clip = c.projection(aspect) * c.view();
+            room.iter().fold((9f32, 9f32, -9f32, -9f32), |b, p| {
+                let q = clip * p.extend(1.0);
+                let (x, y) = (q.x / q.w, q.y / q.w);
+                (b.0.min(x), b.1.min(y), b.2.max(x), b.3.max(y))
+            })
+        };
+        let mut cam = area_camera(&shot, &grid);
+        let before = boxed(&cam);
+        for _ in 0..FIT_PASSES {
+            cam = reframed(cam, aspect, boxed(&cam));
+        }
+        let after = boxed(&cam);
+        let fill = |b: (f32, f32, f32, f32)| ((b.2 - b.0) / 2.0).max((b.3 - b.1) / 2.0);
+        assert!(fill(before) < 0.8, "loose at first: {before:?}");
+        assert!((fill(after) - FILL).abs() < 0.03, "{after:?}");
+        assert!(((after.0 + after.2) / 2.0).abs() < 0.03, "centered across: {after:?}");
+        assert!(((after.1 + after.3) / 2.0).abs() < 0.03, "centered up and down: {after:?}");
+        assert_eq!(
+            (cam.yaw, cam.pitch),
+            (-60f32.to_radians(), 55f32.to_radians()),
+            "its angle kept"
+        );
+    }
+
+    /// One stop doubles each color's light (in linear terms) and minus one
+    /// halves it; white stays white, black black, alpha as it was, and 0
+    /// changes nothing.
+    #[test]
+    fn exposure_is_in_stops_of_linear_light() {
+        let mut p = Rgba::new(4, 1);
+        p.data = vec![0, 0, 0, 7, 255, 255, 255, 200, 128, 128, 128, 255, 188, 188, 188, 255];
+        let kept = p.data.clone();
+        exposed(&mut p, 0.0);
+        assert_eq!(p.data, kept);
+        let mut up = p.clone();
+        exposed(&mut up, 1.0);
+        // 128 is 0.216 in linear light; twice that, 0.432, is 176.
+        assert_eq!(&up.data[..12], &[0, 0, 0, 7, 255, 255, 255, 200, 176, 176, 176, 255]);
+        assert_eq!(up.data[12], 255, "kept to white");
+        let mut down = p.clone();
+        exposed(&mut down, -1.0);
+        // 188 is 0.503 in linear light; half of that, 0.251, is 137.
+        assert_eq!(down.data[12], 137);
     }
 }

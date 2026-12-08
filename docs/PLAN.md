@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T04:56:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T10:13:28Z }
 ---
 
 # Moonglow Viewer: Plan
@@ -1946,3 +1946,38 @@ tile's model, the same picture twice, `--objects` adds its objects in the
 same camera, a missing area named), and
 `a_builder_s_areas_are_drawn_whole` (`MG_TDOD`, the first areas of a
 builder's project with the user's haks; skipped unset).
+
+
+### 10.23 mgv area: framing at an angle, exposure, and doors (2026-12-08)
+
+A builder's comparison of `mgv area` (0.9.0) with the script it
+replaced found three gaps.
+
+- **Framing at an angle.** A pitched picture filled about a third of
+  the frame. Two causes: the camera framed the whole tile grid, and many
+  interiors have margins of tiles that draw only black; and a square
+  turned by the yaw has a bounding box much larger than the square. The
+  camera is now framed in three steps: on the corners of the drawn tile
+  meshes' bounds (`drawn_points`, the tiles' scene alone, so
+  `--objects` keeps one camera); then twice on a 320-pixel picture of the
+  tiles, moved across the view and nearer by the box of the pixels that
+  differ from the background (`shown_box`, `reframed`, filling
+  `FILL` = 0.94 of the longer side). `--zoom` applies after.
+- **Dark interiors.** `--exposure STOPS` scales each color's linear light
+  by 2 to that power after the picture is drawn (`exposed`; 0 by
+  default, true to the game), and `--even-light` draws with
+  `View::lit` off, the toolset's even working light. A key light of 1
+  changes a builder's interior little; its cause is not looked into here.
+- **A door that could not be made out.** Not a fault. Its door list has one door, and
+  it is drawn where the GIT puts it, in the south wall's doorway. From
+  above only its edge shows (502 pixels). At `--yaw -60` the near south
+  wall hides it; from the north (`--yaw 90`, 120, 30) it shows whole.
+  The manual says so.
+
+Tests: `area::tests` `the_shown_box_is_what_differs_from_the_background`,
+`a_pitched_view_is_reframed_on_what_it_shows` (a room in a loose,
+off-center first framing filled to 0.94 and centered after two passes,
+the angle kept), `exposure_is_in_stops_of_linear_light`; the command
+line's `area_s_arguments` (the new options) and
+`a_shipped_module_s_area_is_drawn_whole` (Chapter 1's prison pitched:
+what it shows fills more than 0.85 of the picture, centered).

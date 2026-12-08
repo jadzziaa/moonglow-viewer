@@ -1,6 +1,7 @@
 # Update log
 
 ## 2026-12-08
+* **Fix**: [The plan](PLAN.md) §10.23 and [the command line](manual/05-command-line.md): `mgv area` frames what the tiles show at any angle (a pitched picture fills the frame, black margin tiles left out); `--exposure` and `--even-light` for review sheets of dark interiors; a door hidden by the near wall explained in the manual.
 * **Update**: [The plan](PLAN.md) §8: 0.9.0, with `mgv area`. The toolset pin moves to v5.21.1, a release of fixes only: Paint's Fill, and rippling textures (the game's lava) read from their TGA, which `mgv area` now draws as the game does.
 
 ## 2026-12-07
