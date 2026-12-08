@@ -54,6 +54,22 @@ enum Cmd {
         #[command(flatten)]
         shot: ShotArgs,
     },
+    /// Renders a module's area, all its tiles, to one PNG, as Moonglow
+    /// Toolset's area view draws it.
+    Area {
+        /// The module: a .mod file, a module folder, or a nasher project
+        /// (its folder or nasher.cfg). Its haks are read in its hak list's
+        /// order from the game's hak folders.
+        module: PathBuf,
+        /// The area, by its resource name (`kz_tradersinn`, not its
+        /// name in the toolset).
+        area: String,
+        /// The PNG to write (default: AREA.png).
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+        #[command(flatten)]
+        shot: AreaArgs,
+    },
     /// Renders a model turning once around, as an animated PNG (or frames).
     Turntable {
         input: String,
@@ -227,6 +243,80 @@ enum Cmd {
     },
 }
 
+/// `mgv area`'s picture: the camera and light options `render` has that
+/// apply to an area.
+#[derive(Args)]
+struct AreaArgs {
+    /// Picture size, WIDTHxHEIGHT.
+    #[arg(long, default_value = "1024x1024")]
+    size: String,
+    /// Camera angle around the area, degrees from +X (east): -90, from
+    /// the south, puts north at the top.
+    #[arg(long, default_value_t = -90.0, allow_hyphen_values = true)]
+    yaw: f32,
+    /// Camera angle above the ground, degrees: 90 looks straight down;
+    /// 55 is the toolset's view of a new area.
+    #[arg(long, default_value_t = 90.0, allow_hyphen_values = true)]
+    pitch: f32,
+    /// Camera distance as a multiple of the framed distance.
+    #[arg(long, default_value_t = 1.0)]
+    zoom: f32,
+    /// Seconds into the tiles' animations.
+    #[arg(long, default_value_t = 0.0)]
+    time: f32,
+    /// Draw the placed creatures, doors, placeables and items too.
+    #[arg(long)]
+    objects: bool,
+    /// Keep the tiles' parts that fade in the game when the camera is
+    /// behind them (roofs, vaults, timbers, upper walls). By default they
+    /// are left out, as the toolset's Fade Geometry does, to show inside.
+    #[arg(long)]
+    no_fade: bool,
+    /// The area at night (default: what the area shows first).
+    #[arg(long, conflicts_with = "day")]
+    night: bool,
+    /// The area by day.
+    #[arg(long)]
+    day: bool,
+    /// The area's fog.
+    #[arg(long)]
+    fog: bool,
+    /// Background color around the area: R,G,B in 0–1 (gamma space), or
+    /// green, blue or magenta (default: the area's own).
+    #[arg(long)]
+    background: Option<String>,
+    /// A light at the camera, strength 0 (none) to 1, for the sides the
+    /// area's lights leave dark.
+    #[arg(long, default_value_t = 0.0)]
+    key_light: f32,
+    /// Draw with Moonglow's own shader only (by default the game's
+    /// shaders draw, as in `render`).
+    #[arg(long)]
+    no_game_shaders: bool,
+}
+
+impl AreaArgs {
+    fn to_shot(&self) -> Result<mgv_stage::area::AreaShot> {
+        Ok(mgv_stage::area::AreaShot {
+            shot: Shot {
+                size: picture_size(&self.size)?,
+                time: self.time.max(0.0),
+                yaw: Some(self.yaw),
+                pitch: Some(self.pitch),
+                zoom: self.zoom,
+                background: self.background.as_deref().map(background_color).transpose()?,
+                key_light: self.key_light.clamp(0.0, 1.0),
+                game_shaders: !self.no_game_shaders,
+                ..Shot::default()
+            },
+            objects: self.objects,
+            fade: !self.no_fade,
+            night: (self.night || self.day).then_some(self.night),
+            fog: self.fog,
+        })
+    }
+}
+
 #[derive(Args, Clone)]
 struct ShotArgs {
     /// Picture size, WIDTHxHEIGHT.
@@ -314,6 +404,26 @@ struct ShotArgs {
     /// shaders materials name), Moonglow's drawing what does not compile.
     #[arg(long)]
     no_game_shaders: bool,
+}
+
+/// `--size`: WIDTHxHEIGHT, each 1 to 8192.
+fn picture_size(size: &str) -> Result<(u32, u32)> {
+    size.split_once(['x', 'X'])
+        .and_then(|(w, h)| Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?)))
+        .filter(|(w, h)| (1..=8192).contains(w) && (1..=8192).contains(h))
+        .ok_or_else(|| anyhow!("--size: WIDTHxHEIGHT, each 1 to 8192"))
+}
+
+/// `--background`: R,G,B in 0–1, or a key color by name.
+fn background_color(s: &str) -> Result<[f32; 3]> {
+    let key =
+        mgv_stage::backdrop::KEY_COLORS.iter().find(|(n, _)| n.eq_ignore_ascii_case(s.trim()));
+    if let Some((_, c)) = key {
+        return Ok(*c);
+    }
+    let v: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+    let [r, g, b] = v[..] else { bail!("--background: R,G,B, or green, blue or magenta") };
+    Ok([r, g, b])
 }
 
 /// The game's shaders drawn with Moonglow's own instead, and why.
@@ -465,6 +575,70 @@ fn library(cli: &Cli) -> Result<Library> {
     Ok(lib)
 }
 
+/// The game's resources with a module over them, as the game loads it:
+/// its haks in its hak list's order (a hak found nowhere is said and left
+/// out), the module itself, and the `--hak` and `--folder` given above
+/// all of it, as the other commands put them.
+fn module_game(cli: &Cli, path: &Path) -> Result<mg_rules::GameData> {
+    let Some(install) = install(cli) else { bail!("mgv area reads the game: drop --no-game") };
+    if !GameInstall::is_install(&install.root) {
+        bail!("{}: not a game folder (pass --root or set NWN_ROOT)", install.root.display());
+    }
+    let module = mg_module::Module::open(path).with_context(|| path.display().to_string())?;
+    let mut game = mg_rules::GameData::open(&install).context("opening the game's resources")?;
+    for h in &cli.haks {
+        let erf = mg_resman::ErfContainer::open(h).with_context(|| h.display().to_string())?;
+        let label = format!("archive:{}", h.display());
+        game.resman.add(mgv_library::ARCHIVES, label, mg_resman::LayerClass::Erf, erf);
+    }
+    for d in &cli.folders {
+        let folder = mg_resman::DirContainer::open(d);
+        let label = format!("folder:{}", d.display());
+        game.resman.add(mgv_library::FOLDERS, label, mg_resman::LayerClass::Directory, folder);
+    }
+    let over = module.game_data_over(game, &install).with_context(|| path.display().to_string())?;
+    for said in &over.missing_said {
+        eprintln!("mgv: warning: {said}");
+    }
+    if let Some(e) = &over.wrong_haks {
+        eprintln!("mgv: warning: {e}");
+    }
+    Ok(over.game)
+}
+
+/// `mgv area`'s picture of `area` in `module` (the game's shaders that
+/// fail said, as `render` says them).
+fn area_picture(
+    cli: &Cli,
+    module: &Path,
+    area: &str,
+    shot: &AreaArgs,
+) -> Result<mgv_stage::area::AreaPicture> {
+    let a = shot.to_shot()?;
+    let game = module_game(cli, module)?;
+    let (are, git) = area_files(&game, area)?;
+    let gpu = mg_render::Gpu::headless().ok_or_else(|| anyhow!("no GPU adapter found"))?;
+    let mut vp = Viewport::new(&gpu);
+    let drawn = mgv_stage::area::area_picture(&gpu, &mut vp, &game, &are, &git, &a)
+        .map_err(|e| anyhow!("{area}: {e}"))?;
+    shader_warnings(vp.shader_failures());
+    Ok(drawn)
+}
+
+/// An area's ARE and GIT from the load order, by resource name.
+fn area_files(game: &mg_rules::GameData, area: &str) -> Result<(mg_gff::Struct, mg_gff::Struct)> {
+    let name = mg_core::ResRef::from_str(area)
+        .map_err(|_| anyhow!("{area}: an area's resource name, 16 characters at most"))?;
+    let read = |t: mg_core::ResType| -> Result<mg_gff::Struct> {
+        let data = game.resman.get(&mg_resman::ResKey::new(name, t)).map_err(|_| {
+            anyhow!("{area}: no {} in the module or its haks", t.extension().unwrap_or("?"))
+        })?;
+        let gff = mg_gff::Gff::read(&data).with_context(|| format!("reading {area}"))?;
+        Ok(gff.root)
+    };
+    Ok((read(mg_core::ResType::ARE)?, read(mg_core::ResType::GIT)?))
+}
+
 fn run(cli: Cli) -> Result<()> {
     match &cli.cmd {
         Cmd::Render { input, output, shot } => {
@@ -474,6 +648,19 @@ fn run(cli: Cli) -> Result<()> {
             shader_warnings(vp.shader_failures());
             let out = output.clone().unwrap_or_else(|| PathBuf::from(format!("{name}.png")));
             mgv_stage::render::save_png(&img, &out)
+                .with_context(|| format!("writing {}", out.display()))?;
+            eprintln!("{}", out.display());
+        }
+        Cmd::Area { module, area, output, shot } => {
+            let drawn = area_picture(&cli, module, area, shot)?;
+            if drawn.failed_tiles > 0 {
+                eprintln!(
+                    "mgv: {area}: {} of {} tiles drawn as nothing (their models did not load)",
+                    drawn.failed_tiles, drawn.tiles
+                );
+            }
+            let out = output.clone().unwrap_or_else(|| PathBuf::from(format!("{area}.png")));
+            mgv_stage::render::save_png(&drawn.picture, &out)
                 .with_context(|| format!("writing {}", out.display()))?;
             eprintln!("{}", out.display());
         }
@@ -834,29 +1021,8 @@ fn run(cli: Cli) -> Result<()> {
 
 impl ShotArgs {
     fn to_shot(&self, lib: &Library) -> Result<Shot> {
-        let (w, h) = self
-            .size
-            .split_once(['x', 'X'])
-            .and_then(|(w, h)| Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?)))
-            .filter(|(w, h)| (1..=8192).contains(w) && (1..=8192).contains(h))
-            .ok_or_else(|| anyhow!("--size: WIDTHxHEIGHT, each 1 to 8192"))?;
-        let background = match &self.background {
-            Some(s) => {
-                let key = mgv_stage::backdrop::KEY_COLORS
-                    .iter()
-                    .find(|(n, _)| n.eq_ignore_ascii_case(s.trim()));
-                if let Some((_, c)) = key {
-                    Some(*c)
-                } else {
-                    let v: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
-                    let [r, g, b] = v[..] else {
-                        bail!("--background: R,G,B, or green, blue or magenta")
-                    };
-                    Some([r, g, b])
-                }
-            }
-            None => None,
-        };
+        let (w, h) = picture_size(&self.size)?;
+        let background = self.background.as_deref().map(background_color).transpose()?;
         Ok(Shot {
             size: (w, h),
             time: self.time.max(0.0),
@@ -1703,6 +1869,99 @@ mod tests {
         let e = shot(&["--background-texture", "no_such_tex"]).unwrap_err().to_string();
         assert!(e.starts_with("--background-texture: no_such_tex"), "{e}");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// `mgv area` looks straight down with north up, leaves the fading
+    /// parts out and the objects too unless asked; night or day is the
+    /// area's own unless one is asked for, and not both.
+    #[test]
+    fn area_s_arguments() {
+        let shot = |extra: &[&str]| {
+            let mut args = vec!["mgv", "area", "x.mod", "a1"];
+            args.extend(extra);
+            let cli = Cli::try_parse_from(args)?;
+            let Cmd::Area { shot, .. } = &cli.cmd else { panic!("not area") };
+            Ok::<_, clap::Error>(shot.to_shot().unwrap())
+        };
+        let a = shot(&[]).unwrap();
+        assert_eq!(
+            (a.shot.yaw, a.shot.pitch, a.shot.size),
+            (Some(-90.0), Some(90.0), (1024, 1024))
+        );
+        assert!(a.fade && !a.objects && !a.fog);
+        assert_eq!(a.night, None);
+        assert_eq!(shot(&["--night"]).unwrap().night, Some(true));
+        assert_eq!(shot(&["--day"]).unwrap().night, Some(false));
+        assert!(shot(&["--night", "--day"]).is_err(), "one or the other");
+        let b = shot(&["--objects", "--no-fade", "--yaw", "-60", "--pitch", "55"]).unwrap();
+        assert!(b.objects && !b.fade);
+        assert_eq!((b.shot.yaw, b.shot.pitch), (Some(-60.0), Some(55.0)));
+    }
+
+    /// A shipped module's area is drawn whole (every tile's model loaded,
+    /// the picture not one color), the same picture each time, its door
+    /// and placeables added with `--objects` in one camera; an area the
+    /// module lacks is an error that names it.
+    #[test]
+    fn a_shipped_module_s_area_is_drawn_whole() {
+        let root = mg_testkit::corpus!();
+        let module = root.join("data/nwm/Chapter1.nwm");
+        if !module.is_file() {
+            eprintln!("skipped: no {}", module.display());
+            return;
+        }
+        mg_testkit::gpu::hold();
+        if mg_render::Gpu::headless().is_none() {
+            return;
+        }
+        let draw = |area: &str, extra: &[&str]| {
+            let root = root.to_str().unwrap();
+            let mut args =
+                vec!["mgv", "--root", root, "--no-user-dir", "area", "x", area, "--size", "96x96"];
+            args.extend(extra);
+            let cli = Cli::try_parse_from(args).unwrap();
+            let Cmd::Area { shot, .. } = &cli.cmd else { panic!("not area") };
+            super::area_picture(&cli, &module, area, shot)
+        };
+        let a = draw("prisonmainfloor", &[]).unwrap();
+        assert!(a.tiles > 0);
+        assert_eq!(a.failed_tiles, 0, "every tile's model loaded");
+        assert_eq!(a.objects, 0);
+        let first = &a.picture.data[..4];
+        assert!(a.picture.data.chunks(4).any(|p| p != first), "not one color");
+        assert_eq!(draw("prisonmainfloor", &[]).unwrap().picture, a.picture, "the same each time");
+        let with = draw("prisonmainfloor", &["--objects"]).unwrap();
+        assert!(with.objects > 0);
+        assert_ne!(with.picture, a.picture);
+        let e = draw("no_such_area", &[]).unwrap_err().to_string();
+        assert!(e.contains("no_such_area"), "{e}");
+    }
+
+    /// A builder's project (`MG_TDOD`), its haks found in the user's hak
+    /// folder as the game finds them: the first areas of its area list
+    /// drawn with every tile's model. (Read only; skipped unset.)
+    #[test]
+    fn a_builder_s_areas_are_drawn_whole() {
+        let Some(project) = mg_testkit::builder_project() else { return };
+        let root = mg_testkit::corpus!();
+        mg_testkit::gpu::hold();
+        if mg_render::Gpu::headless().is_none() {
+            return;
+        }
+        let Some(user) = mg_resman::default_user_dir() else { return };
+        let module = mg_module::Module::open(project).unwrap();
+        let areas = module.areas().unwrap();
+        assert!(!areas.is_empty());
+        for area in areas.iter().take(3) {
+            let name = area.to_string();
+            let (root, user) = (root.to_str().unwrap(), user.to_str().unwrap());
+            let args =
+                ["mgv", "--root", root, "--user-dir", user, "area", "x", &name, "--size", "96x96"];
+            let cli = Cli::try_parse_from(args).unwrap();
+            let Cmd::Area { shot, .. } = &cli.cmd else { panic!("not area") };
+            let a = super::area_picture(&cli, project, &name, shot).unwrap();
+            assert_eq!(a.failed_tiles, 0, "{name}: every tile's model loaded");
+        }
     }
 
     /// `--transparent` asks for a picture with transparency, and not with a

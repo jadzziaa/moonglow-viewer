@@ -1,9 +1,9 @@
 ---
 type: Manual Page
 title: The command line
-description: The mgv command-line tool - pictures, turntables, moving pictures of animations, galleries, model information, decompiling, compiling and linting without a window.
+description: The mgv command-line tool - pictures, turntables, moving pictures of animations, whole areas, galleries, model information, decompiling, compiling and linting without a window.
 tags: [manual, command-line, mgv]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T07:07:13Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T04:18:12Z }
 ---
 
 # The command line
@@ -29,6 +29,8 @@ mgv animate c_ghast -o ghast/ --size 256x256                # a GIF of each anim
 mgv animate c_ghast --anim "walk,ca1slash*" --format webp -o ghast/
 mgv animate c_ghast --vfx 4 --format mp4 -o fx/            # the effect's whole sequence (ffmpeg)
 mgv animate list:creatures.txt --format gif -o anims/      # many models
+mgv area Chapter1.nwm prisonmainfloor -o prison.png       # an area's tiles from above
+mgv area mymodule/ m1_inn --objects --pitch 55 --yaw -60  # pitched, with its doors and placeables
 mgv gallery placeables -o gallery/ --size 256x256
 mgv gallery "c_*" -o creatures/
 mgv sheet build/ plc_a01 "c_drg*" -o sheet.png --columns 5 # one picture, a tile each
@@ -147,6 +149,33 @@ mgv lint mymodel.mdl --notes
   `mgv` says why and continues with the others. At the end, it fails
   if an item failed. `--json` prints each file with its input, its
   animation, its seconds, and its frames, and the inputs that failed.
+- **Areas** (`area MODULE AREA`): all the tiles of a module's area in
+  one picture, drawn as Moonglow Toolset's area view draws them. The
+  tiles are the tileset's models at their places, turns, and heights.
+  The area's sun or moon, its tile lights, and the tiles' emitters light
+  the picture. MODULE is a `.mod` or `.nwm` file, a module folder, or a
+  nasher project (its folder or its `nasher.cfg`). The module's haks are
+  read in the order of its hak list, from the game's hak folders (the
+  user folder's `hak/`), as the game reads them. A hak that is not found
+  is said, and the area is drawn without it. `--hak` and `--folder` go
+  above all of it. AREA is the area's resource name (`m1_inn`), not its
+  name in the toolset. By default the camera looks straight down
+  (`--pitch 90`) with north at the top (`--yaw -90`); `--pitch 55` is the
+  toolset's view of a new area. `--zoom` and `--size` (1024x1024 by
+  default) are as for `render`. The camera frames the tiles, so
+  `--objects` does not move it. `--objects` draws the placed creatures,
+  doors, placeables, and items (never the markers of waypoints,
+  triggers, sounds, encounters, and stores). The parts of tiles that fade
+  in the game when the camera is behind them (roofs, vaults, timbers, and
+  upper walls) are left out, as the toolset's Fade Geometry leaves them
+  out, so the picture shows inside. The black caps and strips that the
+  game puts on the cut walls stay. `--no-fade` keeps the fading parts.
+  `--night` or `--day` chooses the time of day (by default, what the
+  area shows first). `--fog` adds the area's fog, `--time` runs the
+  tiles' animations, `--key-light` adds a light at the camera, and
+  `--background` sets the color around the area (by default, the
+  area's own). The game's shaders draw, as for `render`
+  (`--no-game-shaders` for Moonglow's own).
 - **Galleries** (`gallery`): a name pattern (`plc_*`), a 2DA
   (`placeables`, `appearance`, `visualeffects`, `doors`), a hak, module or
   ERF, a folder, or a list (`list:FILE`). A list names an item a line, as

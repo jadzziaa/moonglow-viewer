@@ -15,6 +15,7 @@
 
 pub mod actor;
 pub mod animate;
+pub mod area;
 pub mod backdrop;
 pub mod camera;
 pub mod headless;

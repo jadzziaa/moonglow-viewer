@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T07:07:13Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T04:18:18Z }
 ---
 
 # Moonglow Viewer: Plan
@@ -1901,3 +1901,41 @@ patterns, a list with an item that fails, formats),
 `animate_takes_one_or_many` and
 `animate_takes_lengths_from_the_game_s_models` (an effect's file, the
 campfire's flames).
+
+### 10.22 A whole area in one picture (2026-12-07)
+
+The owner's request (from TDoD's Areas thread, by the toolset's
+orchestrator): `mgv area MODULE AREA`, an area's tiles in one picture,
+in place of a builder's script that decompiled each tile, joined them
+into one ASCII model, and rendered that. No toolset change: the toolset's
+crates at the pinned tag do it.
+
+- **Scene** (`mgv_stage::area`). mg-area without its default `edit`
+  feature (no mg-edit, no script compiler: the scene alone, as a game
+  client takes it) reads the ARE and GIT into an `AreaModel` with its
+  tileset, and `AreaScene` loads the models and builds the renderer's
+  scene, as the toolset's area view does: its lighting, its tile lights,
+  its emitters run ahead as the area view runs them at its first frame.
+  The view is `View::of` with the sky box and the tile border off (the
+  background's color around the area), `fade` for Fade Geometry
+  (tilefade 1 left out, 2 and 4 kept, as Aurora keeps them), and only
+  creatures, doors, placeables, and items shown with `--objects`. It is
+  drawn by the stage's `Viewport` (the game's shaders by default).
+- **Module** (`mgv`). `mg_module::Module::open` (a `.mod` or `.nwm`, a
+  folder, a nasher project) and `Module::game_data_over`, which stacks
+  its haks in its hak list's order from the install's hak folders and
+  the module over them, and reads its talk table; `--hak` and
+  `--folder` are put in first at the priorities the library gives them.
+  The area's ARE and GIT are read from that load order.
+- **Camera.** `Shot::camera_on` over the tiles' corners at their floors
+  and 5 m above (`WALL_HEIGHT`), so `--objects` keeps one camera;
+  `--yaw -90 --pitch 90` by default (north up, straight down, pitch held
+  at the orbit's limit, 88.8°).
+
+Tests: `area::tests` (the framing from above, north up, in a square and
+a wide picture), the command line's `area_s_arguments`,
+`a_shipped_module_s_area_is_drawn_whole` (Chapter 1's prison: every
+tile's model, the same picture twice, `--objects` adds its objects in the
+same camera, a missing area named), and
+`a_builder_s_areas_are_drawn_whole` (`MG_TDOD`, the first areas of a
+builder's project with the user's haks; skipped unset).

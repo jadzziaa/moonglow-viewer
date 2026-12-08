@@ -19,6 +19,7 @@ mgv-ui = { path = "crates/mgv-ui" }
 
 # Moonglow Toolset crates, pinned by Cargo.lock: move the pin with
 # `cargo update -p mg-core` (all of them move together).
+mg-area = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.19.0", default-features = false }
 mg-2da = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.19.0" }
 mg-core = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.19.0" }
 mg-gff = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.19.0" }
