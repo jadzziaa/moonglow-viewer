@@ -50,6 +50,11 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.9.1" date="2026-12-08">
+      <description>
+        <p>mgv area fits the camera to what the area's tiles show, from above and at any angle. The new options --exposure and --even-light make dark interiors easier to see.</p>
+      </description>
+    </release>
     <release version="0.9.0" date="2026-12-08">
       <description>
         <p>mgv area draws a whole area of a module, with all its tiles, in one picture, lit as the Toolset's area view lights it. It can add placed objects and doors, keep the roofs and vaults that the game's camera fades, and take mgv render's camera options. Built on Moonglow Toolset 5.21.1, so rippling textures such as lava are drawn from their TGA, as the game draws them.</p>
