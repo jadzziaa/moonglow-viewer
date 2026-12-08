@@ -50,6 +50,11 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.9.0" date="2026-12-08">
+      <description>
+        <p>mgv area draws a whole area of a module, with all its tiles, in one picture, lit as the Toolset's area view lights it. It can add placed objects and doors, keep the roofs and vaults that the game's camera fades, and take mgv render's camera options. Built on Moonglow Toolset 5.21.1, so rippling textures such as lava are drawn from their TGA, as the game draws them.</p>
+      </description>
+    </release>
     <release version="0.8.0" date="2026-12-07">
       <description>
         <p>The stage background can be a texture, stretched or tiled. Pictures can be transparent, and the background has green, blue, and magenta key colors. The stage can show a skybox at four times of day. mgv animate writes each animation of a model, or a whole visual effect, as a GIF, WebP, MP4, or AVI file. Moonglow Toolset 5.19.0.</p>

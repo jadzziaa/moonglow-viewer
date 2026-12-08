@@ -1,5 +1,8 @@
 # Update log
 
+## 2026-12-08
+* **Update**: [The plan](PLAN.md) §8: 0.9.0, with `mgv area`. The toolset pin moves to v5.21.1, a release of fixes only: Paint's Fill, and rippling textures (the game's lava) read from their TGA, which `mgv area` now draws as the game does.
+
 ## 2026-12-07
 * **Feature**: [The plan](PLAN.md) §10.22 and [the command line](manual/05-command-line.md): `mgv area MODULE AREA`: a module's area, all its tiles, in one picture, drawn by the toolset's area scene (mg-area without its editor); the module and its haks as the game loads them (mg-module); from above or pitched; `--objects`, `--no-fade`, `--night`/`--day`, `--fog`. No toolset change.
 * **Update**: [The plan](PLAN.md) §10.22: the toolset pin moves from v5.19.0 to v5.21.0 (the owner's "area: pin 5.21"). Nothing else in the Viewer changes; the pictures are the same but for placeables turned to the client's tenth of a degree.
