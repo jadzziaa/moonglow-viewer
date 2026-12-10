@@ -30,7 +30,7 @@
 .mm-btn[aria-pressed="true"] { background: var(--mm-ink); color: #14161a; border-color: var(--mm-ink); }
 .mm-btn:disabled { opacity: .35; cursor: default; }
 .mm-btn:focus-visible, .mm-find:focus-visible, .mm-linkrow:focus-visible, .mm-m:focus-visible, .mm-graph-svg .node:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.mm-find { font: inherit; flex: 1 1 130px; min-width: 0; min-height: 34px; color: var(--mm-ink); background: #101216; border: 1px solid var(--mm-line); border-radius: 5px; padding: 6px 9px; }
+.mm-find { font: inherit; font-size: 16px; /* (smaller, and iOS zooms the page on focus) */ flex: 1 1 130px; min-width: 0; min-height: 34px; color: var(--mm-ink); background: #101216; border: 1px solid var(--mm-line); border-radius: 5px; padding: 6px 9px; }
 .mm-stage { position: relative; flex: 1 1 auto; height: var(--mm-height, 70vh); min-height: 320px; overflow: hidden; }
 .mm-osd { position: absolute; inset: 0; touch-action: none; }
 .mm-graph { position: absolute; inset: 0; overflow: auto; background: var(--mm-ground); -webkit-overflow-scrolling: touch; }
@@ -39,7 +39,8 @@
 .mm-toast { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 4; margin: 0 auto; max-width: 460px; background: rgba(16, 18, 22, .92); border: 1px solid var(--mm-line); border-radius: 6px; padding: 8px 10px; font-size: 13px; pointer-events: none; }
 
 /* Markers: a ring for a door, a diamond for a trigger. */
-.mm-m { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid #14161a; background: var(--mm-same); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .85), 0 1px 5px rgba(0, 0, 0, .7); cursor: pointer; }
+.mm-m { position: relative; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid #14161a; background: var(--mm-same); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .85), 0 1px 5px rgba(0, 0, 0, .7); cursor: pointer; }
+.mm-m::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; } /* a finger's reach */
 .mm-m.to-sheet { background: var(--mm-sheet); }
 .mm-m.to-page { background: var(--mm-page); }
 .mm-m.bad { background: var(--mm-bad); }

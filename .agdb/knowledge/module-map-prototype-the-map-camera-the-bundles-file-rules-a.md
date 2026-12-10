@@ -20,7 +20,7 @@ author: augustaugur
 - mg-render's Camera is perspective only. `map_camera` looks from h/2/tan(0.002) away with fov 0.004 rad and near/far = distance -/+ 200 m (OrbitCamera::camera()'s near of 1% of the distance would ruin depth precision), pitched 0.0005 rad off vertical because the view's up vector is Z. An orthographic camera is a request to the toolset (proposal section 6).
 - Exteriors read better with --no-fade (roofs), interiors with fade and --exposure 1.5.
 - A transition's destination: mg_edit::transition (leads_to, game_order): flags 1 a door, else a waypoint; among one tag the object loaded last (later area of Mod_Area_list, higher GIT index), never the linking object. mg-edit is not yet a viewer dependency.
-- A bundle that opens from file://: data as a script (window.MODULE_MAP), no fetch, no ES modules, OpenSeadragon with drawer 'canvas' (WebGL cannot take file:// images) and tile sources as inline objects ('legacy-image-pyramid' levels). Checked in headless Firefox only.
+- A bundle that opens from file://: data as a script (window.MODULE_MAP), no fetch, no ES modules, OpenSeadragon with drawer 'canvas' (the one checked from file://; WebGL was not tried) and tile sources as inline objects ('legacy-image-pyramid' levels). Checked in headless Firefox only.
 - In a claude.ai artifact only a plain #name hash passes: the viewer keeps its own history (options.hash false) there.
 
 ## Watch out

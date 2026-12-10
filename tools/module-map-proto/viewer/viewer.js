@@ -60,7 +60,7 @@
 
     var viewer = OSD({
       element: osdEl,
-      drawer: "canvas", // (WebGL cannot take pictures from file://.)
+      drawer: "canvas", // (Chosen for file://, where it is checked; the WebGL drawer was not tried there.)
       showNavigationControl: false,
       visibilityRatio: 0.3,
       minZoomImageRatio: 0.4,
@@ -272,7 +272,8 @@
       if (s.from) say("Arrived from " + label(s.from) + (s.via.tag ? " through " + s.via.tag : "") + ". ← goes back.");
       else toast.hidden = true;
       if (options.hash) {
-        try { history.replaceState(null, "", "#" + (s.view === "area" ? "a=" + s.area : s.view)); } catch (e) { /* a frame that keeps its address */ }
+        var want = "#" + (s.view === "area" ? "a=" + s.area : s.view);
+        if (location.hash !== want && !(want === "#sheet" && !location.hash)) location.hash = want;
       }
     }
     function go(next) {
@@ -303,10 +304,23 @@
       if (!results.firstChild) results.appendChild(h("p", "mm-none", "No area matches."));
     });
 
-    if (options.hash) {
+    // With options.hash the address names the view (#a=RESREF, #graph,
+    // #sheet): a link opens it, and the browser's Back and Forward move
+    // between the views.
+    function fromHash() {
       var m = /^#a=([\w-]+)$/.exec(location.hash);
-      if (m && A[m[1]]) state = { view: "area", area: m[1] };
-      else if (location.hash === "#graph") state = { view: "graph" };
+      if (m && A[m[1]]) return { view: "area", area: m[1] };
+      return { view: location.hash === "#graph" ? "graph" : "sheet" };
+    }
+    if (options.hash) {
+      state = fromHash();
+      window.addEventListener("hashchange", function () {
+        var s = fromHash();
+        if (s.view === state.view && s.area === state.area) return;
+        past.push(state);
+        state = s;
+        render();
+      });
     }
     render();
     return { go: go, viewer: viewer };

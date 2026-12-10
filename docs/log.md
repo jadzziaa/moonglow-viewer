@@ -1,6 +1,7 @@
 # Update log
 
 ## 2026-12-10
+* **Update**: [The plan](PLAN.md) §10.24: `mgv area --map-scale` (hidden), the map picture of [the module map proposal](module-map-proposal.md), and its three requests to the toolset. The proposal gains MM-13 (what is drawn on the stitched PNG) and says more exactly what was checked.
 * **Creation**: [Module map](module-map-proposal.md): a proposal for `mgv map`, which stitches a module's exteriors into one sheet and writes a static web viewer where interiors are linked pages. It holds the research (transitions, scripted jumps, Project Zomboid's web maps), the design, the phases, and the decisions MM-1 to MM-12. A prototype is in `tools/module-map-proto/`, with a hidden `mgv area --map-scale`.
 
 ## 2026-12-08

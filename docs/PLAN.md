@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T10:13:28Z }
+generated: { by: claude-code/claude-fable-5-2, at: 2026-12-10T10:37:18Z }
 ---
 
 # Moonglow Viewer: Plan
@@ -1981,3 +1981,20 @@ the angle kept), `exposure_is_in_stops_of_linear_light`; the command
 line's `area_s_arguments` (the new options) and
 `a_shipped_module_s_area_is_drawn_whole` (Chapter 1's prison pitched:
 what it shows fills more than 0.85 of the picture, centered).
+
+### 10.24 A map picture of an area, for the module map (prototype, 2026-12-10)
+
+[The module map proposal](module-map-proposal.md) needs an area's picture
+at a known scale: `mgv area --map-scale PIXELS` (hidden, a prototype)
+draws exactly the area's grid, straight down, north up. Requests to the
+toolset, each with the viewer's way to work without it, are in the
+proposal's section 6:
+
+- An orthographic camera in `mg-render`. The viewer's way: a camera far
+  away with a narrow lens (`mgv_stage::area::map_camera`, field of view
+  0.004 radians), its near and far planes 200 m each side of the ground.
+- `mg_edit::transition` (what a `LinkedTo` leads to) for the viewer. The
+  prototype's scripts repeat the rule; the command would take `mg-edit` as
+  a dependency.
+- A list of a script's jump calls from the toolset's NWScript parser. The
+  prototype scans the text.

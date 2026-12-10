@@ -59,7 +59,7 @@ for (const resref of files) {
   const put = (kind, s, x, y, scripts) => {
     const o = { area: resref, kind, x, y, tag: v(s, "Tag", ""), scripts: scripts.map((k) => v(s, k, "")).filter(Boolean) };
     const to = v(s, "LinkedTo", "");
-    if (kind !== "waypoint" && to && v(s, "LinkedToFlags", 0)) Object.assign(o, { to, flags: v(s, "LinkedToFlags", 0) });
+    if ((kind === "door" || kind === "trigger") && to) Object.assign(o, { to, flags: v(s, "LinkedToFlags", 0) });
     placed.push(o);
   };
   for (const d of v(git, "Door List", []))

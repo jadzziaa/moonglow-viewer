@@ -12,7 +12,7 @@ Documentation of Moonglow Viewer, the model viewer for Neverwinter Nights: Enhan
 
 # Proposal
 
-* [Module map: a stitched sheet of exteriors and a web viewer of linked areas](module-map-proposal.md) - Proposal for `mgv map` - how a module's areas link, a sheet of its exteriors stitched from area renders, a static web bundle with linked interior pages in the style of Project Zomboid's web maps, a working prototype, the phases, and the decisions for the owner (MM-1 to MM-12). (draft)
+* [Module map: a stitched sheet of exteriors and a web viewer of linked areas](module-map-proposal.md) - Proposal for `mgv map` - how a module's areas link, a sheet of its exteriors stitched from area renders, a static web bundle with linked interior pages in the style of Project Zomboid's web maps, a working prototype, the phases, and the decisions for the owner (MM-1 to MM-13). (draft)
 
 # Subdirectories
 

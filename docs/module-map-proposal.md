@@ -1,49 +1,49 @@
 ---
 type: Proposal
 title: 'Module map: a stitched sheet of exteriors and a web viewer of linked areas'
-description: Proposal for `mgv map` - how a module's areas link, a sheet of its exteriors stitched from area renders, a static web bundle with linked interior pages in the style of Project Zomboid's web maps, a working prototype, the phases, and the decisions for the owner (MM-1 to MM-12).
+description: Proposal for `mgv map` - how a module's areas link, a sheet of its exteriors stitched from area renders, a static web bundle with linked interior pages in the style of Project Zomboid's web maps, a working prototype, the phases, and the decisions for the owner (MM-1 to MM-13).
 tags: [proposal, areas, map, web, command-line]
 status: draft
-generated: { by: claude-code/claude-fable-5-2, at: 2026-12-10T10:27:22Z }
+generated: { by: claude-code/claude-fable-5-2, at: 2026-12-10T10:37:18Z }
 stale_after: 2027-03-01T00:00:00Z
 sources:
   - id: owner
     resource: human:august
-    title: "The owner's request for an assembled module map (2026-12-10)"
+    title: The owner's request for an assembled module map (2026-12-10)
   - id: transition-rs
     resource: https://github.com/jadzziaa/moonglow-toolset/blob/v5.21.1/crates/mg-edit/src/transition.rs
-    title: "Moonglow Toolset 5.21.1: mg_edit::transition (what a LinkedTo leads to, the game's pick among objects of one tag; Aurora measured on 2026-11-12)"
+    title: 'Moonglow Toolset 5.21.1: mg_edit::transition (what a LinkedTo leads to, the game''s pick among objects of one tag; Aurora measured on 2026-11-12)'
   - id: wiki-shader
     resource: https://nwn.wiki/spaces/NWN1/pages/14614573/Shader+Engine+Support
-    title: "nwn.wiki: Shader Engine Support (areaFlags: 1 interior, 2 underground, 4 natural)"
+    title: 'nwn.wiki: Shader Engine Support (areaFlags: 1 interior, 2 underground, 4 natural)'
   - id: wiki-transitions
     resource: https://nwn.wiki/spaces/NWN1/pages/38176214/Area+Transitions
-    title: "nwn.wiki: Area Transitions (nw_g0_transition, x3_g0_transition, the click scripts)"
+    title: 'nwn.wiki: Area Transitions (nw_g0_transition, x3_g0_transition, the click scripts)'
     last_modified: 2021-10-25T02:16:24Z
   - id: wiki-area
     resource: https://nwn.wiki/spaces/NWN1/pages/38174902/Area
-    title: "nwn.wiki: Area (sizes 2x2 to 32x32)"
+    title: 'nwn.wiki: Area (sizes 2x2 to 32x32)'
   - id: pzmap2dzi
     resource: https://github.com/cff29546/pzmap2dzi
-    title: "pzmap2dzi: README, docs/designs/engine.md, docs/render_performance.md, docs/user_manual_web_viewer.md, html/pzmap.html, html/pzmap.js (read 2026-12-10)"
+    title: 'pzmap2dzi: README, docs/designs/engine.md, docs/render_performance.md, docs/user_manual_web_viewer.md, html/pzmap.html, html/pzmap.js (read 2026-12-10)'
   - id: osd
     resource: https://openseadragon.github.io/
-    title: "OpenSeadragon 6.1.1: the examples tilesource-dzi, tilesource-image, ui-overlays, multi-image (read 2026-12-10)"
+    title: 'OpenSeadragon 6.1.1: the examples tilesource-dzi, tilesource-image, ui-overlays, multi-image (read 2026-12-10)'
   - id: canvas-ios
     resource: https://pqina.nl/blog/canvas-area-exceeds-the-maximum-limit/
-    title: "PQINA: Canvas area exceeds the maximum limit (iOS Safari: 16,777,216 pixels)"
+    title: 'PQINA: Canvas area exceeds the maximum limit (iOS Safari: 16,777,216 pixels)'
   - id: png
     resource: https://www.w3.org/TR/png-3/
-    title: "W3C: PNG, third edition (width and height up to 2^31 - 1)"
+    title: 'W3C: PNG, third edition (width and height up to 2^31 - 1)'
   - id: nwn-minimap
     resource: https://github.com/hendrikgit/nwn_minimap
-    title: "hendrikgit/nwn_minimap: an area's minimap as one image"
+    title: 'hendrikgit/nwn_minimap: an area''s minimap as one image'
   - id: nwntools-minimap
     resource: https://nwntools.sourceforge.net/minimap-export.html
-    title: "NWN Area Mini-map Export Utility 1.0.1"
+    title: NWN Area Mini-map Export Utility 1.0.1
   - id: prototype
     resource: tools/module-map-proto/
-    title: "The prototype on the branch module-map: extract.mjs, build.mjs, viewer/, and `mgv area --map-scale`; run on the base game's XP1-Chapter 1 and Chapter2 modules on 2026-12-10"
+    title: 'The prototype on the branch module-map: extract.mjs, build.mjs, viewer/, and `mgv area --map-scale`; run on the base game''s XP1-Chapter 1 and Chapter2 modules on 2026-12-10'
 ---
 
 # Module map: a stitched sheet of exteriors and a web viewer of linked areas
@@ -85,11 +85,11 @@ A door or a trigger that is an area transition has two fields in the area's
 GIT file: `LinkedTo` (a tag) and `LinkedToFlags`. Moonglow Toolset has the
 rule in one function, `mg_edit::transition::leads_to`[^transition-rs]:
 
-| `LinkedToFlags` | Destination |
-| --- | --- |
-| 0, or `LinkedTo` empty | None. The object is not a transition. |
-| 1 | The door that has the tag `LinkedTo`. |
-| 2 (any other value) | The waypoint that has the tag `LinkedTo`. |
+| `LinkedTo` | `LinkedToFlags` | Destination |
+| --- | --- | --- |
+| empty | any | None. The object is not a transition. |
+| a tag | 1 | The door that has the tag. |
+| a tag | any other value (Aurora writes 2) | The waypoint that has the tag. |
 
 - A link to a trigger is a link to the trigger's waypoint, `WP_` + the
   trigger's tag. Aurora makes that waypoint.[^transition-rs]
@@ -102,8 +102,9 @@ rule in one function, `mg_edit::transition::leads_to`[^transition-rs]:
 - A transition's click runs a script. With no script set, the game runs its
   own `nw_g0_transition` (later `x3_g0_transition`), which goes to the
   linked object.[^wiki-transitions] A builder can set a different click
-  script. Then the fields do not tell the whole truth, and the map must say
-  so (section 1.3).
+  script. Then the fields do not tell the whole truth. The prototype does
+  not look at the click script of an object that has `LinkedTo`. The real
+  command must mark such a link (phase M4).
 
 The prototype read two modules of the base game[^prototype]:
 
@@ -117,8 +118,8 @@ The map shows such a link as a jump inside the page.
 
 ### 1.2 Which areas are exteriors
 
-An area's ARE file has `Flags`: bit 1 is interior, bit 2 is underground,
-bit 4 is natural.[^wiki-shader] The prototype puts an area on the sheet when
+An area's ARE file has `Flags`, a mask: 1 is interior, 2 is underground,
+4 is natural.[^wiki-shader] The prototype puts an area on the sheet when
 the interior bit is not set.
 
 The flag is the builder's statement, and it can be wrong. Chapter2 has one
@@ -271,8 +272,8 @@ Exteriors have no coordinates in the game. The transitions give hints.
    destination area goes beside that edge. It is moved along the edge
    until the transition and its arrival point are level with each other,
    so a road goes straight across the gap.
-2. **Order.** The work starts at the largest exterior and goes from area
-   to area. Edge transitions are used before others.
+2. **Order.** The work starts at the module's entry area when it is an
+   exterior, else at the largest exterior, and goes from area to area. Edge transitions are used before others.
 3. **Overlaps.** An area that would lie on a placed area moves farther out
    in the same direction until it is clear.
 4. **Other transitions between exteriors** (a door in the middle of the
@@ -337,7 +338,11 @@ DIR/
   a/RESREF.webp           an area's picture; RESREF.2.webp and RESREF.4.webp are smaller levels
 ```
 
-**The stitched PNG** is the sheet at 32 pixels a tile by default (half of
+**The stitched PNG** in the prototype is the pictures alone: no names, no
+lines, no markers. Such a picture does not show how the areas link, which
+is the purpose of the map. MM-13 asks what the command draws on it.
+
+It is the sheet at 32 pixels a tile by default (half of
 the area pictures' scale). XP1-Chapter 1 gives 1472 by 1472 pixels (1.5
 MB). Chapter2 gives 4064 by 2400 (the sheet is 127 by 75 tiles). When a
 side would be longer than 16,384 pixels, the command lowers the scale and
@@ -348,10 +353,11 @@ the prototype obeys them:
 
 - The data is a script (`graph.js`), not a file that the page fetches.
 - No ES modules, no network reads, no CDN.
-- OpenSeadragon draws with its canvas drawer. Its WebGL drawer cannot take
-  pictures from `file://`.
+- OpenSeadragon draws with its canvas drawer, as pzmap2dzi's page does.
+  The prototype did not try the WebGL drawer from `file://`.
 - The view is in the address (`#a=RESREF`, `#graph`), so a link to one
-  area can be sent.
+  area can be sent, and the browser's Back and Forward move between the
+  views.
 
 What the page does:
 
@@ -359,8 +365,9 @@ What the page does:
 | --- | --- |
 | Pan and zoom, mouse and touch | Yes |
 | The sheet of exteriors, each area with its name | Yes |
-| Markers on transitions, by grade and by kind of destination | Yes |
-| A click on a marker goes to the other end, and Back returns | Yes |
+| Markers on transitions, by grade and by kind of destination | Yes. XP1-Chapter 1 has no guessed link between two areas, so its map shows no hatched marker. |
+| A click on a marker goes to the other end, and the page's Back button returns | Yes |
+| A link to one area by its address | Yes (a change of the address changes the view; the browser's Back button was not tested) |
 | Lines between exteriors, dashed where the layout does not fit | Yes |
 | A graph of all areas with the number of links on each line | Yes (labels overlap in dense parts) |
 | Search by name, tag, or resource name | Yes |
@@ -444,7 +451,7 @@ way to work without each.
 Each decision has a recommendation. One line answers all of them:
 
 ```
-MM-1: A, MM-2: A, MM-3: A, MM-4: A, MM-5: A, MM-6: A, MM-7: A, MM-8: A, MM-9: A, MM-10: A, MM-11: A, MM-12: A
+MM-1: A, MM-2: A, MM-3: A, MM-4: A, MM-5: A, MM-6: A, MM-7: A, MM-8: A, MM-9: A, MM-10: A, MM-11: A, MM-12: A, MM-13: A
 ```
 
 | ID | Question | A (recommended) | B | C |
@@ -461,13 +468,17 @@ MM-1: A, MM-2: A, MM-3: A, MM-4: A, MM-5: A, MM-6: A, MM-7: A, MM-8: A, MM-9: A,
 | MM-10 | The projection? | Ask the toolset for an orthographic camera. Use the far camera until it comes. | Keep the far camera. | Use the game's minimap tiles, not renders. |
 | MM-11 | A window for the map? | The command first. A window is a later decision, after the bundle is in use. | A Module Map window in the viewer in the same release. | The toolset shows the map (Module menu). |
 | MM-12 | Picture format in the bundle? | WebP. | PNG (several times the size). | JPEG (no transparency, older browsers). |
+| MM-13 | What is drawn on the stitched PNG? | The areas' names and the lines between exteriors. `--plain` leaves them out. | The pictures alone, as in the prototype. | Names, lines, and a number at each door, with a legend file that lists where each number leads. |
 
 ## 8. What this proposal did not check
 
 - A real phone. The page was checked in Firefox, headless, at a phone's
   width, from `file://`: the sheet, an interior, the graph, and a click
-  through a marker. Touch gestures and iOS Safari were not checked.
-  Chromium was not checked.
+  through a marker (a scripted click, not a touch). Touch gestures and
+  iOS Safari were not checked. Chromium was not checked. The browser's
+  Back button and OpenSeadragon's WebGL drawer were not checked.
+- Leaflet. Its `CRS.Simple` documentation could not be read during this
+  work, so what section 2 and MM-5 say about Leaflet is from memory.
 - A module with haks, and a module of more than 79 areas.
 - The game's pick among objects of one tag, and whether the game compares
   tags with or without case. Both come from the toolset's code.
