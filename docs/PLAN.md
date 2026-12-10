@@ -1984,6 +1984,9 @@ what it shows fills more than 0.85 of the picture, centered).
 
 ### 10.24 A map picture of an area, for the module map (prototype, 2026-12-10)
 
+The owner ruled option A for each of the proposal's decisions MM-1 to
+MM-13 on 2026-12-10: `mgv map` is in the viewer, on the toolset's crates.
+
 [The module map proposal](module-map-proposal.md) needs an area's picture
 at a known scale: `mgv area --map-scale PIXELS` (hidden, a prototype)
 draws exactly the area's grid, straight down, north up. Requests to the

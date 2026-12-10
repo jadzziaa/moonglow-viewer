@@ -3,8 +3,8 @@ type: Proposal
 title: 'Module map: a stitched sheet of exteriors and a web viewer of linked areas'
 description: Proposal for `mgv map` - how a module's areas link, a sheet of its exteriors stitched from area renders, a static web bundle with linked interior pages in the style of Project Zomboid's web maps, a working prototype, the phases, and the decisions for the owner (MM-1 to MM-13).
 tags: [proposal, areas, map, web, command-line]
-status: draft
-generated: { by: claude-code/claude-fable-5-2, at: 2026-12-10T10:37:18Z }
+status: stable
+generated: { by: claude-code/claude-fable-5-2, at: 2026-12-10T11:50:00Z }
 stale_after: 2027-03-01T00:00:00Z
 sources:
   - id: owner
@@ -59,7 +59,7 @@ The owner asked for this[^owner]:
 
 This document proposes a command, `mgv map`. It gives the research, the
 design, a prototype that works, the phases, and the decisions that are the
-owner's. Nothing here is built into a release. The prototype is on the branch
+owner's. The owner ruled on its decisions on 2026-12-10 (section 7). Nothing here is built into a release. The prototype is on the branch
 `module-map`.
 
 ## Summary
@@ -447,6 +447,10 @@ way to work without each.
   scan, as in the prototype.
 
 ## 7. Decisions for the owner
+
+**Ruled on 2026-12-10.** The owner answered with the line below: option A
+for each of MM-1 to MM-13. Column A of the table is the design to build.
+The work starts at phase M1.
 
 Each decision has a recommendation. One line answers all of them:
 
