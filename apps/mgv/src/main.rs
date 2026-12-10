@@ -302,6 +302,11 @@ struct AreaArgs {
     /// shaders draw, as in `render`).
     #[arg(long)]
     no_game_shaders: bool,
+    /// A map picture (experimental, the module map's prototype): this
+    /// many pixels a tile, straight down, north up, the picture exactly
+    /// the area's grid. --size, --yaw, --pitch and --zoom do not count
+    #[arg(long, value_name = "PIXELS", hide = true)]
+    map_scale: Option<u32>,
 }
 
 impl AreaArgs {
@@ -324,6 +329,7 @@ impl AreaArgs {
             fog: self.fog,
             even_light: self.even_light,
             exposure: self.exposure.clamp(-8.0, 8.0),
+            map_scale: self.map_scale.map(|p| p.clamp(4, 512)),
         })
     }
 }

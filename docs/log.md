@@ -1,5 +1,8 @@
 # Update log
 
+## 2026-12-10
+* **Creation**: [Module map](module-map-proposal.md): a proposal for `mgv map`, which stitches a module's exteriors into one sheet and writes a static web viewer where interiors are linked pages. It holds the research (transitions, scripted jumps, Project Zomboid's web maps), the design, the phases, and the decisions MM-1 to MM-12. A prototype is in `tools/module-map-proto/`, with a hidden `mgv area --map-scale`.
+
 ## 2026-12-08
 * **Update**: [The plan](PLAN.md) §8: 0.9.1, with the framing of `mgv area` and its `--exposure` and `--even-light` (§10.23).
 * **Fix**: [The plan](PLAN.md) §10.23 and [the command line](manual/05-command-line.md): `mgv area` frames what the tiles show at any angle (a pitched picture fills the frame, black margin tiles left out); `--exposure` and `--even-light` for review sheets of dark interiors; a door hidden by the near wall explained in the manual.
