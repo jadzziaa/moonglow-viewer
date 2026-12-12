@@ -2294,3 +2294,16 @@ crates). The code is `apps/mgv/src/lock.rs`.
   on, and a free machine gives its locks back. No test of these opens a
   device: the input is one that is not found, which `render` reports after
   the locks.
+
+### 10.30 Moonglow Toolset 5.24.0 (2026-12-12)
+
+Every toolset crate and egui_dock move from the tag `v5.23.0` to `v5.24.0`
+(the orchestrator's order of 12 December). The release changes the
+toolset's editor: context menus opened by the keyboard (through a rule in
+`mg-uikit`), the conversation editor's Save As, Resize Area, and the area
+view's pictures after the game's programs are made. Nothing in the viewer's
+code changes. Checked on augbench: the whole suite (release and debug, one
+device), the screens, clippy and rustfmt; and `mgv area` (Chapter 2's
+`a11_town_farm` and `a08_barracks` with their objects), `mgv render c_wolf`
+and `plc_chest1`, and `mgv map --png-only` of Chapter 2 (`sheet.png` and
+`graph.json`) give the same bytes at both pins.
