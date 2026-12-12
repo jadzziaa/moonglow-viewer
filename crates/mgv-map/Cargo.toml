@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 ab_glyph.workspace = true
 epaint_default_fonts.workspace = true
+image.workspace = true
 mg-core.workspace = true
 mg-edit.workspace = true
 mg-gff.workspace = true

@@ -51,6 +51,7 @@ egui_dock = "0.22"
 egui_kittest = "0.37"
 glam = { version = "0.30", features = ["bytemuck"] }
 gif = "0.14"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
 image-webp = "0.2"
 notify = "8"
 epaint_default_fonts = "0.36"

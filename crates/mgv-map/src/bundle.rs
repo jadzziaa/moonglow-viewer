@@ -81,13 +81,22 @@ pub type Pictures = BTreeMap<String, Picture>;
 /// A file to write: its name relative to the bundle, and its bytes.
 pub type File = (String, Vec<u8>);
 
-/// An image as a file's bytes and its extension. The one place that
-/// chooses the picture format (MM-12 is open: PNG until the owner rules).
+/// An image as a file's bytes and its extension: the one place that
+/// chooses the area pictures' format. JPEG, quality 85: the pictures are
+/// opaque, and the image crate encodes it without C code.
 pub fn encode(img: &Rgba) -> (Vec<u8>, &'static str) {
-    let bytes = mg_image::png::write_rgba(img.width, img.height, &img.data)
+    let rgb: Vec<u8> =
+        img.data.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
+    let mut bytes = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut bytes, JPEG_QUALITY)
+        .encode(&rgb, img.width, img.height, image::ExtendedColorType::Rgb8)
         .expect("an image of the stated size encodes");
-    (bytes, "png")
+    (bytes, "jpg")
 }
+
+/// The JPEG quality of the area pictures (the owner's MM-12, amended:
+/// "Map pictures: A").
+const JPEG_QUALITY: u8 = 85;
 
 /// The picture over black, opaque: the page shows no transparency, and a
 /// lossy format has none.
@@ -280,7 +289,7 @@ mod tests {
         let (p, files) = make_levels("a_room", 64, &marked(512, 300));
         assert_eq!(
             name(&p),
-            [(512, 300, "a/a_room.png".to_string()), (256, 150, "a/a_room.2.png".to_string())],
+            [(512, 300, "a/a_room.jpg".to_string()), (256, 150, "a/a_room.2.jpg".to_string())],
             "a quarter would be 128 pixels wide"
         );
         assert_eq!(files.len(), 2);
@@ -313,14 +322,14 @@ mod tests {
         assert_eq!((t.size, t.cols, t.rows), (512, 9, 3));
         assert_eq!(t.files.len(), 27);
         assert!(picture.levels[0].file.is_none());
-        assert_eq!(t.files[0], "a/wide/1/0_0.png");
-        assert_eq!(t.files[9 + 8], "a/wide/1/8_1.png");
+        assert_eq!(t.files[0], "a/wide/1/0_0.jpg");
+        assert_eq!(t.files[9 + 8], "a/wide/1/8_1.jpg");
         // The coarsest level: 1025 by 258, 3 columns and 1 row.
         let q = &picture.levels[2];
         assert_eq!((q.width, q.height), (1025, 258));
         let qt = q.tiles.as_ref().unwrap();
         assert_eq!((qt.cols, qt.rows), (3, 1));
-        assert_eq!(qt.files[2], "a/wide/4/2_0.png");
+        assert_eq!(qt.files[2], "a/wide/4/2_0.jpg");
         let names: Vec<_> = files.iter().map(|f| f.0.as_str()).collect();
         assert!(t.files.iter().chain(&qt.files).all(|f| names.contains(&f.as_str())));
         assert_eq!(files.len(), 27 + 5 * 2 + 3);
@@ -338,8 +347,8 @@ mod tests {
                 assert_eq!(tile.pixel(px, py), big.pixel(cx + px, cy + py), "tile {i} ({px},{py})");
             }
         }
-        // The first file written is the first tile, and is a PNG.
-        assert_eq!(&files[0].1[1..4], b"PNG");
+        // The first file written is the first tile, and is a JPEG.
+        assert_eq!(&files[0].1[..3], [0xff, 0xd8, 0xff]);
     }
 
     #[test]

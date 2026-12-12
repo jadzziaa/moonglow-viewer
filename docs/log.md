@@ -1,6 +1,7 @@
 # Update log
 
 ## 2026-12-12
+* **Update**: [Module map](module-map-proposal.md) §7 and [the plan](PLAN.md) §10.28: MM-12 amended by the owner ("Map pictures: A"): the bundle's area pictures are JPEG at quality 85, the stitched sheet PNG; [the command line](manual/05-command-line.md) says so.
 * **Feature**: [The plan](PLAN.md) §10.28 and [the command line](manual/05-command-line.md): the module map's phase M3, `mgv map` writes the web bundle (the sheet of exteriors and a page for each interior, markers by grade that go to the other end, Back, search, a graph view, the links of each area, the view in the address), with OpenSeadragon 6.1.1 vendored; the manual gains the `map` section and `area --map-scale`. The picture format is PNG until MM-12 is ruled.
 * **Feature**: [The plan](PLAN.md) §10.27: the module map's phase M2, `mgv map` draws every linked area as a map picture, lays the exteriors out on one sheet (the prototype's layout, the same fits counts and sheet sizes on XP1-Chapter 1 and Chapter2) and writes `sheet.png` with names and lines; the layout file `map.toml`, `--write-layout`, `mgv area --map-scale` public.
 * **Feature**: [The plan](PLAN.md) §4 and §10.26: the module map's phase M1, the crate `mgv-map` and `mgv map --graph-only` (the areas and links of a module as `graph.json`, static links by the toolset's `mg_edit::transition`, scripted jumps graded); its counts match the prototype's on two modules of the base game.

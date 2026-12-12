@@ -4,7 +4,7 @@ title: 'Module map: a stitched sheet of exteriors and a web viewer of linked are
 description: Proposal for `mgv map` - how a module's areas link, a sheet of its exteriors stitched from area renders, a static web bundle with linked interior pages in the style of Project Zomboid's web maps, a working prototype, the phases, and the decisions for the owner (MM-1 to MM-13).
 tags: [proposal, areas, map, web, command-line]
 status: stable
-generated: { by: claude-code/claude-fable-5-2, at: 2026-12-10T11:50:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T08:45:57Z }
 stale_after: 2027-03-01T00:00:00Z
 sources:
   - id: owner
@@ -451,6 +451,12 @@ way to work without each.
 **Ruled on 2026-12-10.** The owner answered with the line below: option A
 for each of MM-1 to MM-13. Column A of the table is the design to build.
 The work starts at phase M1.
+
+**MM-12 amended on 2026-12-12.** The viewer's pure-Rust WebP encoder
+writes only lossless WebP, 8 to 13 times the size of lossy. The owner
+answered "Map pictures: A" to the new choice: JPEG at quality 85 for the
+area pictures (they are opaque), the stitched sheet in PNG. The table's
+MM-12 row below is the question as first asked.
 
 Each decision has a recommendation. One line answers all of them:
 

@@ -390,7 +390,7 @@ mod tests {
             "graph.json",
             "sheet.png",
             "map.toml",
-            "a/a11_town_farm.png",
+            "a/a11_town_farm.jpg",
         ] {
             assert!(fa.contains_key(f), "{f}");
         }
@@ -434,7 +434,7 @@ mod tests {
         let rest = k.strip_prefix("a/").unwrap();
         let parts: Vec<_> = rest.split('.').collect();
         matches!(parts.len(), 2 | 3)
-            && parts.last() == Some(&"png")
+            && parts.last() == Some(&"jpg")
             && (parts.len() == 2 || matches!(parts[1], "2" | "4"))
     }
 }

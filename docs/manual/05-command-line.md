@@ -207,14 +207,14 @@ mgv lint mymodel.mdl --notes
   graph.js, graph.json      the areas, links, layout and pictures (the
                             same data; the page reads graph.js)
   sheet.png                 the exteriors stitched into one picture
-  a/RESREF.png              an area's picture; RESREF.2.png and RESREF.4.png
+  a/RESREF.jpg              an area's picture; RESREF.2.jpg and RESREF.4.jpg
                             are the half and quarter size
   ```
 
   A picture with a side over 4096 pixels is cut into tiles of 512 pixels
-  (`a/RESREF/STEP/COLUMN_ROW.png`, one folder for each level). The
-  pictures are PNG for now, so a bundle is large (XP1-Chapter 1 is 25 MB
-  at the default scale, Chapter2 57 MB); the format may change.
+  (`a/RESREF/STEP/COLUMN_ROW.jpg`, one folder for each level). The area
+  pictures are JPEG (quality 85); the stitched sheet is PNG. At the
+  default scale XP1-Chapter 1's bundle is 6.3 MB and Chapter2's 13 MB.
   **Opening it.** Open `index.html` in a browser from the folder (`file://`
   works: the page reads its data as a script, fetches nothing and needs
   no network), or put the folder on any static web host. The page shows

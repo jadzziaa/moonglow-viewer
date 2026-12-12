@@ -2059,6 +2059,8 @@ dependencies = [
  "num-traits",
  "png",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -2850,6 +2852,7 @@ version = "0.9.1"
 dependencies = [
  "ab_glyph",
  "epaint_default_fonts 0.36.2",
+ "image",
  "mg-core",
  "mg-edit",
  "mg-gff",

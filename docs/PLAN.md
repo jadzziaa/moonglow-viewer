@@ -2186,9 +2186,13 @@ MM-11, all option A: the command only, no window).
   in the files. `sha2` (0.10, already in `Cargo.lock`) is a dev
   dependency of `mgv-map`, for that test.
 - **Encoding is one function**, `bundle::encode`, which returns the bytes
-  and the extension. It is PNG until the owner rules on MM-12 (JPEG q85,
-  lossy WebP, lossless WebP); a change is that function and the extension
-  in the tests. A level is the picture over black (no transparency) and
+  and the extension: JPEG at quality 85, by the owner's amended MM-12
+  ("Map pictures: A", 2026-12-12). The pure-Rust WebP encoder the viewer
+  has (`image-webp`) writes only lossless WebP, 8 to 13 times the size of
+  the prototype's lossy WebP (ImageMagick, quality 82) on two Chapter2
+  areas; JPEG q85 is about twice it, and the `image` crate (already in
+  the build, through eframe) encodes it with its `jpeg` feature, no C
+  code and no new crate. The stitched sheet stays PNG. A level is the picture over black (no transparency) and
   the half and quarter are the picture shrunk by area averages from the
   full size, rounded up (`ceil(W / 2^k)`, the sizes OpenSeadragon works out
   for a tiled image).
@@ -2237,9 +2241,10 @@ MM-11, all option A: the command only, no window).
   marker and goes back, shows the graph and the list, and works with the
   address refused.
 
-Measured (release, this machine, base game, default scale, PNG): XP1-Chapter
-1: 38 areas drawn in 4.6 s, 84 files, 25 MB (sheet.png 1.7 MB). Chapter2:
-77 areas in 7.2 s, 172 files, 57 MB.
+Measured (release, augbench, base game, default scale, JPEG): XP1-Chapter
+1: 38 areas drawn in 4.6 s, 84 files, 6.3 MB (sheet.png 1.7 MB); Chapter2:
+77 areas in 7.9 s, 172 files, 13 MB (sheet.png 3.6 MB). The prototype's
+lossy WebP bundles were 4.1 MB and 8.8 MB. Two runs give the same bytes.
 
 Not checked: no browser is on this machine. The page was not opened in
 Firefox, Chromium or Safari; the prototype's file:// run (headless Firefox,
