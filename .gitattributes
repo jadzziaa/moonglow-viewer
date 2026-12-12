@@ -1,0 +1,3 @@
+# The bundle embeds these files (include_bytes!): the same bytes on every
+# platform, never line endings converted by a checkout.
+crates/mgv-map/assets/** -text
