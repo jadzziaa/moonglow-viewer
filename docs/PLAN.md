@@ -1599,7 +1599,7 @@ manifest, the same cameras and bytes; another model under the placeable's
 name drawn from the same camera; every kept picture verifies).
 
 
-### 10.15 Locks when asked: planned, waiting for a toolset release with mg-lock (2026-12-02)
+### 10.15 Locks when asked: planned (2026-12-02), built at §10.29
 
 The owner's ruling "mgv locks: when asked", and the orchestrator's on the
 plan. Nothing is built until a toolset release carries `mg-lock` (the
@@ -2251,3 +2251,46 @@ Firefox, Chromium or Safari; the prototype's file:// run (headless Firefox,
 canvas drawer, inline tile sources) is the evidence for those rules, and
 the new tile source of our own (large areas) was not run in OpenSeadragon
 at all. The phone layout is by the CSS alone.
+
+### 10.29 Locks when asked, built (2026-12-12)
+
+`mgv --lock` is built as §10.15 plans it, on `mg-lock` at the pinned tag
+v5.23.0 (a workspace dependency on the same tag as the other toolset
+crates). The code is `apps/mgv/src/lock.rs`.
+
+- **Which commands.** The ones that open a GPU device: `render`, `area`,
+  `map` (not `map --graph-only`), `turntable`, `clip`, `animate`, `gallery`
+  and `sheet`. `area` and `map` did not exist when §10.15 was written. Any
+  other command, and any command without `--lock`, takes nothing, and the
+  caller's `MOONGLOW_LOCKS_HELD` is not read. The lock is taken in `main`,
+  before the command runs, and kept to its end. The GUI never locks.
+- **The decision** is a pure function, `plan(flag, device, held)`: the quiet
+  lock and the GPU slot are each `order::check`ed under what the caller
+  holds; `Held` means nothing is taken. So `quiet` held takes the slot
+  only; `quiet,gpu` takes nothing.
+- **Taking.** `quiet::share_in` then `slots::take_in` (slot count
+  `slots::count()`; `MG_TEST_GPUS` is read by the toolset, not by mgv),
+  wait `common::wait_limit()`, waiting lines through `common::say`. A
+  refusal, an order error or an unusable lock folder: the message on
+  standard error, exit status 75.
+- **Differences from §10.15.** None in the API: `share_in`, `take_in`,
+  `check`, `held_by_ancestors`, `wait_limit` are as named. Two results of
+  `check` follow from the library, not from mgv: a caller that lists `gpu`
+  without `quiet` is an order error (a slot is never taken above the quiet
+  lock), and a caller's `display` is too (the display comes after the
+  quiet lock). Programs mgv starts are not told: no command that takes a
+  lock starts one (the engine compiler belongs to `compile`, which takes
+  none), and a child inherits the caller's `MOONGLOW_LOCKS_HELD` as it is.
+  If a locked command ever starts a program, it must pass `order::told`.
+- **Tests.** Unit (`lock.rs`): the plan with no flag, the flag alone, under
+  `quiet`, under `quiet,gpu`, a command without a device, an order error,
+  and which commands count as devices. Command line
+  (`apps/mgv/tests/lock.rs`): the child process gets
+  `XDG_STATE_HOME=target/tmp/.../lock/NAME` through `Command::env` (the
+  toolset reads the lock folder from it), so the machine's real locks are
+  never touched; the test holds the quiet lock alone, or the one slot
+  (`MG_TEST_GPUS=1`), `mgv --lock render` with `MOONGLOW_LOCK_WAIT=0`
+  exits 75, `mgv render` without the flag and under a caller's lists runs
+  on, and a free machine gives its locks back. No test of these opens a
+  device: the input is one that is not found, which `render` reports after
+  the locks.

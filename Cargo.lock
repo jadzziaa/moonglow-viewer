@@ -2795,6 +2795,7 @@ dependencies = [
  "glam",
  "mg-core",
  "mg-gff",
+ "mg-lock",
  "mg-mdl",
  "mg-module",
  "mg-preview",

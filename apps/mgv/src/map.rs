@@ -59,6 +59,13 @@ pub(crate) struct MapArgs {
     json: bool,
 }
 
+impl MapArgs {
+    /// Whether the run opens no graphics card device (`--graph-only`).
+    pub(crate) fn without_device(&self) -> bool {
+        self.graph_only
+    }
+}
+
 /// The layout file to read: the one asked for, else `map.toml` beside the
 /// module (inside a module folder).
 fn layout_path(module: &Path, asked: Option<&Path>) -> Option<PathBuf> {

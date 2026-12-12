@@ -16,6 +16,7 @@ use mgv_stage::camera::View;
 use mgv_stage::headless::{self, Shot};
 use mgv_stage::{Stage, Viewport};
 
+mod lock;
 mod map;
 
 #[derive(Parser)]
@@ -40,6 +41,12 @@ struct Cli {
     /// Folders of loose files to add above the game (repeatable).
     #[arg(long = "folder", global = true)]
     folders: Vec<PathBuf>,
+    /// Take the machine's locks for a command that opens a graphics card
+    /// device: the quiet lock shared, then one GPU slot, for the command's
+    /// life (waits up to MOONGLOW_LOCK_WAIT seconds, else 30 minutes; exit
+    /// status 75 where they stay held). Without it nothing is taken.
+    #[arg(long, global = true)]
+    lock: bool,
     #[command(subcommand)]
     cmd: Cmd,
 }
@@ -568,7 +575,16 @@ fn main() -> ExitCode {
     mg_core::release::set(env!("CARGO_PKG_VERSION"));
     // (The game's programs, once compiled, kept for the next run.)
     mgv_stage::set_shader_cache(mgv_stage::shader_cache_dir());
-    match run(Cli::parse()) {
+    let cli = Cli::parse();
+    // (Held until the command ends.)
+    let _locks = match lock::take(&cli) {
+        Ok(held) => held,
+        Err(said) => {
+            eprintln!("mgv: {said}");
+            return ExitCode::from(lock::REFUSED);
+        }
+    };
+    match run(cli) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             if e.downcast_ref::<std::io::Error>()

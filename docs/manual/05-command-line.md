@@ -3,7 +3,7 @@ type: Manual Page
 title: The command line
 description: The mgv command-line tool - pictures, turntables, moving pictures of animations, whole areas, galleries, model information, decompiling, compiling and linting without a window.
 tags: [manual, command-line, mgv]
-generated: { by: claude-code/claude-sonnet-5-5, at: 2026-12-12T12:00:00Z }
+generated: { by: claude-code/claude-sonnet-5-5, at: 2026-12-12T18:00:00Z }
 ---
 
 # The command line
@@ -336,3 +336,16 @@ mgv lint mymodel.mdl --notes
   errors; `--strict` fails on warnings too, for build pipelines.
 - **Everywhere**: `--root` (the game folder), `--hak` and `--folder`
   (more resources), `--no-user-dir` (leave your override out), `--no-game`.
+- **Locks** (`--lock`): for a command that opens a graphics card device
+  (`render`, `area`, `map`, `turntable`, `clip`, `animate`, `gallery`,
+  `sheet`; `map --graph-only` opens none), the flag takes the machine's
+  quiet lock shared and then one GPU slot, and keeps them until the command
+  ends. It is for scripts and test runs that share the machine with others.
+  Without the flag `mgv` takes nothing, and the window never locks. It
+  waits up to 30 minutes, or `MOONGLOW_LOCK_WAIT` seconds (0 refuses at
+  once), and says so on standard error. If the locks stay held, or the
+  caller holds locks in the wrong order, it says why and exits with status
+  75 without running. A caller that holds the quiet lock or a slot says so
+  in `MOONGLOW_LOCKS_HELD`; `mgv` does not take those again. The number of
+  slots is `MG_TEST_GPUS` (default 4), and the folder is under
+  `XDG_STATE_HOME` (else `~/.local/state`).

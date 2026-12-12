@@ -25,6 +25,7 @@ mg-2da = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.23.0"
 mg-core = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.23.0" }
 mg-edit = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.23.0" }
 mg-gff = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.23.0" }
+mg-lock = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.23.0" }
 mg-image = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.23.0" }
 mg-mdl = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.23.0" }
 mg-preview = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.23.0" }
