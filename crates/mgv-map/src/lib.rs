@@ -8,6 +8,7 @@
 //! jump function is a scripted link, graded by what its text names
 //! ([`Grade`]).
 
+pub mod bundle;
 pub mod layout;
 pub mod scan;
 pub mod sheet;
@@ -170,6 +171,34 @@ pub struct Graph {
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub unread: BTreeMap<String, String>,
     pub counts: Counts,
+}
+
+/// What graph.json and graph.js hold: the graph, the layout and (in a web
+/// bundle) the pictures.
+#[derive(Debug, Serialize)]
+pub struct Data<'a> {
+    #[serde(flatten)]
+    graph: &'a Graph,
+    layout: &'a layout::Layout,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pictures: Option<&'a bundle::Pictures>,
+}
+
+impl Data<'_> {
+    /// As indented JSON (graph.json).
+    pub fn to_json(&self) -> String {
+        let mut s = serde_json::to_string_pretty(self).expect("a graph serializes");
+        s.push('\n');
+        s
+    }
+
+    /// As the script the page reads (graph.js).
+    pub fn to_js(&self) -> String {
+        format!(
+            "window.MODULE_MAP = {};\n",
+            serde_json::to_string(self).expect("a graph serializes")
+        )
+    }
 }
 
 /// A placed object any link can name: doors, triggers and waypoints for
@@ -436,16 +465,17 @@ impl Graph {
     /// The graph and its layout as JSON (graph.json): the same input gives
     /// the same bytes.
     pub fn to_json_with(&self, layout: &layout::Layout) -> String {
-        #[derive(Serialize)]
-        struct Both<'a> {
-            #[serde(flatten)]
-            graph: &'a Graph,
-            layout: &'a layout::Layout,
-        }
-        let mut s = serde_json::to_string_pretty(&Both { graph: self, layout })
-            .expect("a graph serializes");
-        s.push('\n');
-        s
+        self.data(layout, None).to_json()
+    }
+
+    /// The graph, its layout and, in a web bundle, each drawn area's
+    /// levels: what graph.json and graph.js hold.
+    pub fn data<'a>(
+        &'a self,
+        layout: &'a layout::Layout,
+        pictures: Option<&'a bundle::Pictures>,
+    ) -> Data<'a> {
+        Data { graph: self, layout, pictures }
     }
 
     /// The area of `resref`, if the graph has it.

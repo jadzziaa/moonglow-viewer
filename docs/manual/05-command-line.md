@@ -3,7 +3,7 @@ type: Manual Page
 title: The command line
 description: The mgv command-line tool - pictures, turntables, moving pictures of animations, whole areas, galleries, model information, decompiling, compiling and linting without a window.
 tags: [manual, command-line, mgv]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T10:13:28Z }
+generated: { by: claude-code/claude-sonnet-5-5, at: 2026-12-12T12:00:00Z }
 ---
 
 # The command line
@@ -31,6 +31,7 @@ mgv animate c_ghast --vfx 4 --format mp4 -o fx/            # the effect's whole 
 mgv animate list:creatures.txt --format gif -o anims/      # many models
 mgv area Chapter1.nwm prisonmainfloor -o prison.png       # an area's tiles from above
 mgv area mymodule/ m1_inn --objects --pitch 55 --yaw -60  # pitched, with its doors and placeables
+mgv map mymodule/ -o map/                                 # the module's map: a web bundle
 mgv gallery placeables -o gallery/ --size 256x256
 mgv gallery "c_*" -o creatures/
 mgv sheet build/ plc_a01 "c_drg*" -o sheet.png --columns 5 # one picture, a tile each
@@ -184,7 +185,115 @@ mgv lint mymodel.mdl --notes
   stay dark. A door in a wall that faces away from the camera is hidden
   by that wall, and from straight above a door shows only its edge: to
   see a door in the south wall, look from the north (`--yaw 90`). The game's shaders draw, as for `render`
-  (`--no-game-shaders` for Moonglow's own).
+  (`--no-game-shaders` for Moonglow's own). `--map-scale PIXELS` (4 to
+  512) makes a map picture, the kind `map` draws: exactly the area's grid,
+  Width by Height tiles, straight down with north up, that many pixels a
+  tile, so that a point of the area is a known pixel: meters (X, Y) in an
+  area Height tiles high are at pixel (X / 10 × PIXELS, (Height − Y / 10) ×
+  PIXELS). The camera is far away behind a narrow lens, because the
+  renderer has no orthographic camera: a wall at the edge of a large area
+  leans a few centimeters. `--size`, `--yaw`, `--pitch` and `--zoom` do
+  not count with it.
+- **Maps** (`map MODULE -o DIR`): how a module's areas link, as a web page
+  that opens from the folder. It reads the module as `area` does (the
+  module, its haks, the game), draws a picture of every area that has a
+  link, lays the exteriors out on one sheet, and writes:
+
+  ```
+  DIR/index.html            the page (open this one)
+  viewer.js, viewer.css     its viewer, the same for every module
+  openseadragon.min.js      OpenSeadragon 6.1.1 (BSD-3-Clause), with
+  openseadragon-LICENSE.txt   its license
+  graph.js, graph.json      the areas, links, layout and pictures (the
+                            same data; the page reads graph.js)
+  sheet.png                 the exteriors stitched into one picture
+  a/RESREF.png              an area's picture; RESREF.2.png and RESREF.4.png
+                            are the half and quarter size
+  ```
+
+  A picture with a side over 4096 pixels is cut into tiles of 512 pixels
+  (`a/RESREF/STEP/COLUMN_ROW.png`, one folder for each level). The
+  pictures are PNG for now, so a bundle is large (XP1-Chapter 1 is 25 MB
+  at the default scale, Chapter2 57 MB); the format may change.
+  **Opening it.** Open `index.html` in a browser from the folder (`file://`
+  works: the page reads its data as a script, fetches nothing and needs
+  no network), or put the folder on any static web host. The page shows
+  the sheet of exteriors with each area's name and a marker on each door,
+  trigger, or scripted way. A click on a marker goes to the other end (the
+  other exterior on the sheet, or the interior's page), where the arrival
+  point flashes and a line says where you came from; `←` goes back.
+  `Graph` shows every area as a node with the number of links on each line.
+  The search box finds an area by name, tag, or resource name. Under an
+  area is the list of its ways out and back, and the ways that lead
+  nowhere the map knows. The address holds the view (`#a=RESREF`,
+  `#graph`), so a link opens one area, and the browser's Back works; where
+  a host does not allow that address (a plain `#RESREF` is tried next),
+  the page keeps its own history. Phones: pinch and drag; the controls are
+  large.
+  **Which areas are drawn where.** The exteriors (the areas without the
+  Interior flag) lie on one sheet, each at the place its edge doors imply:
+  a door within one tile and a half of an area's edge says that the area
+  it leads to lies on that side. The game gives no coordinates, and in
+  real modules these hints contradict each other (4 of the 10 lines in
+  XP1-Chapter 1 and 16 of 27 in Chapter2 fit): the map draws what it can
+  and draws the lines that do not fit dashed. Every other area is a page of
+  its own. An area no link leads from or to is not drawn (the search says
+  so). `--scale PIXELS` (default 64, or the layout file's) is the pixels a
+  tile of the exteriors; a page is drawn up to a half larger. `sheet.png`
+  is at half of it, lowered where a side would pass 16,384 pixels (said on
+  standard error). `--plain` leaves the names and lines off `sheet.png`.
+  `--no-objects` leaves the placed creatures, doors, placeables, and items
+  out of the pictures, `--night` draws the areas at night. Exteriors are
+  drawn with their roofs and by their own light, interiors opened (as
+  `area` leaves out the fading parts) and 1.5 stops brighter.
+  `--png-only` writes `sheet.png` and `graph.json` and no page or area
+  pictures (the areas are still drawn, to make the sheet). `--graph-only`
+  writes `graph.json` and stops: no graphics card needed. `--json` prints
+  what was written, the counts, and the sheet. The same module gives the
+  same bytes. A failed area is said, and the command fails at the end.
+  **The layout file** `map.toml` (found beside the module, or inside a
+  module folder; `--layout FILE` names another) overrides the layout.
+  `--write-layout` writes the layout the command made, for you to edit,
+  into the output folder (not over the file it read):
+
+  ```toml
+  scale = 64
+
+  [areas.m1_town]
+  at = [12, 3]          # west and north edges, tiles from the sheet's
+  [areas.m1_cellar]
+  sheet = true          # on the sheet, not a page (an interior)
+  at = [20, 3]
+  [areas.m1_test_area]
+  skip = true           # not in the map
+
+  [[links]]
+  from = "m1_town:ToVault"   # AREA:TAG at each end
+  to = "m1_vault:FromTown"
+  ```
+
+  A line of the file that is wrong is an error with its line number. An
+  area given `at` stays there and the others do not move for it. A skipped
+  area's links leave the map.
+  **How sure a link is** (the marker): *static*: the door or trigger's
+  `LinkedTo` leads where the game takes it (a door by its tag, else a
+  waypoint; among several of one tag, the one loaded last): full color,
+  yellow to an exterior, blue to an interior's page, gray inside the
+  area. *Dangling*: `LinkedTo` names a tag nothing has: red with a cross.
+  *Guessed*: the object has no `LinkedTo` and a script of the module
+  jumps (`JumpToObject`, `JumpToLocation`, `ActionJumpToObject`,
+  `ActionJumpToLocation`, `StartNewModule`); the script's text names
+  objects in one area (hatched). *Unknown*: a script
+  jumps and its text does not say where, or the jump leaves the module:
+  red with a question mark, and the list under the area names the
+  script. *Manual*: the layout file says it (violet). **What the scan
+  cannot see**: only doors, triggers, and placeables are read. A creature,
+  an area or module event, an item, a spell, a conversation, or a
+  plugin that moves the player is not a link here. Scripts of the game
+  itself are generic and not read. A jump in an include or a conversation, a choice between two tags,
+  and a target built at run time (a tag joined from variables) are out of
+  its reach: such a way is *unknown*, or missing. A manual link at a tag the module
+  does not have is placed in the middle of its area.
 - **Galleries** (`gallery`): a name pattern (`plc_*`), a 2DA
   (`placeables`, `appearance`, `visualeffects`, `doors`), a hak, module or
   ERF, a folder, or a list (`list:FILE`). A list names an item a line, as

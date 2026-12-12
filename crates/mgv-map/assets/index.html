@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module Map</title>
+<link rel="stylesheet" href="viewer.css">
+<style>
+  html, body { height: 100%; margin: 0; background: #14161a; }
+  #map { min-height: 100%; --mm-height: 72vh; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script src="openseadragon.min.js"></script>
+<script src="graph.js"></script>
+<script src="viewer.js"></script>
+<script>
+  document.title = "Module Map: " + window.MODULE_MAP.name;
+  ModuleMap.mount(document.getElementById("map"), window.MODULE_MAP, { hash: true });
+</script>
+</body>
+</html>

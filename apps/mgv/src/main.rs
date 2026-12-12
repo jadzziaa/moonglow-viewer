@@ -74,9 +74,10 @@ enum Cmd {
     },
     /// Maps a module: its areas and the links between them (doors,
     /// triggers, scripted jumps), a picture of each linked area, and the
-    /// exteriors laid out on one stitched sheet, written to a folder. With
-    /// --graph-only, the links and the layout alone, as graph.json (no
-    /// graphics card needed).
+    /// exteriors laid out on one stitched sheet, written to a folder as a
+    /// web bundle (open its index.html). With --png-only, sheet.png and
+    /// graph.json alone; with --graph-only, the links and the layout alone
+    /// as graph.json (no graphics card needed).
     Map {
         /// The module: a .mod file, a module folder, or a nasher project
         /// (its folder or nasher.cfg). Its haks are read in its hak list's

@@ -24,6 +24,7 @@ toml.workspace = true
 [dev-dependencies]
 mg-module.workspace = true
 mg-testkit.workspace = true
+sha2.workspace = true
 
 [lints]
 workspace = true

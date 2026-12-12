@@ -2154,3 +2154,95 @@ formula holds) and `map_writes_the_sheet_the_pictures_and_the_graph`
 (Chapter2 at 8 pixels a tile: sheet, 77 pictures, `graph.json`,
 `map.toml`, the same bytes twice, a layout read back giving the same
 `graph.json`, `--plain` changing the sheet).
+
+### 10.28 The module map, phase M3: the web bundle (2026-12-12)
+
+`mgv map MODULE -o DIR` now writes the web bundle of
+[the proposal](module-map-proposal.md) §3.4 and §3.5 (MM-4, MM-5, MM-7,
+MM-11, all option A: the command only, no window).
+
+- **The bundle**: `index.html`, `viewer.js`, `viewer.css`,
+  `openseadragon.min.js` with `openseadragon-LICENSE.txt`, `graph.js`
+  (`window.MODULE_MAP = ...;`), `graph.json`, `sheet.png`, and for each
+  drawn area its levels `a/RESREF.EXT`, `RESREF.2.EXT`, `RESREF.4.EXT` (no
+  level under 192 pixels wide, at most three). The full-size pictures of
+  M2 are no longer written. `graph.js` and `graph.json` hold the same
+  data in a bundle run: the graph, `layout`, and `pictures` (for each
+  area the scale, its size in pixels and each level's file and size, so
+  the page never assumes an extension). `--png-only` writes `sheet.png`
+  and `graph.json` (no `pictures`) and nothing else; `--graph-only` is
+  unchanged.
+- **The code**: `mgv-map` has `bundle.rs` (the embedded files, `encode`,
+  the levels, the tiling, `Bundle`), and the page is in
+  `crates/mgv-map/assets/` (`index.html`, `viewer.js`, `viewer.css`,
+  `openseadragon/`), embedded with `include_bytes!`. OpenSeadragon 6.1.1
+  is vendored unchanged, with its license and a README that records its
+  source (npm's tarball and its sha512) and the sha256 of the minified
+  file; a unit test checks the embedded bytes against it. The viewer is
+  the prototype's, ported to `graph.json`'s shape: `normalize` makes the
+  prototype's per-area shape from the flat list of links and `layout`;
+  the graph view's positions (sheet areas where they lie, the rest
+  relaxed around them) are computed in the page, so no float of them is
+  in the files. `sha2` (0.10, already in `Cargo.lock`) is a dev
+  dependency of `mgv-map`, for that test.
+- **Encoding is one function**, `bundle::encode`, which returns the bytes
+  and the extension. It is PNG until the owner rules on MM-12 (JPEG q85,
+  lossy WebP, lossless WebP); a change is that function and the extension
+  in the tests. A level is the picture over black (no transparency) and
+  the half and quarter are the picture shrunk by area averages from the
+  full size, rounded up (`ceil(W / 2^k)`, the sizes OpenSeadragon works out
+  for a tiled image).
+- **Tiling.** An area with a side over 4096 pixels (a scale over 128 on a
+  32-tile area) is cut into tiles of 512 pixels on every level:
+  `a/RESREF/STEP/COLUMN_ROW.EXT`, with `cols`, `rows` and the file list in
+  `pictures` (a tile `(x, y)` is `files[y * cols + x]`). The page gives
+  OpenSeadragon a tile source of its own (`getTileUrl`, `minLevel` 0,
+  `maxLevel` the number of levels less one): OpenSeadragon's level
+  `maxLevel - k` is the level of step `2^k`, its tile counts are
+  `ceil(level size / 512)`, as `getNumTiles` computes them (read in the
+  unminified source). The corpus never needs it at 64 pixels a tile, so
+  the cutting is tested on a synthetic picture in which every pixel says
+  where it is (rows from the top, the last column and row smaller, the
+  sizes of the levels, the file names).
+- **The page** obeys the `file://` rules (data as a script, no fetch, no
+  modules, no CDN, the canvas drawer, tile sources as inline objects).
+  The view is in the address (`#a=RESREF`, `#graph`; also `#RESREF`, which
+  is tried where a host lets only a plain name through, and read back) and
+  the page keeps its own history and Back button as well, so it works where
+  the address is refused (a write that does not stick is not tried again).
+  Markers are by grade (static: full color by the kind of destination, a
+  sheet area or a page; dangling: red with a cross; guessed: hatched;
+  unknown: red with a question mark, its script's name in the marker's
+  text and in the area's list under "Without a known destination"; manual:
+  violet), a click goes to the other end, the arrival point flashes, a
+  line says where the reader came from, and Back returns. Also the lines
+  between exteriors (dashed where `fits` is false), the graph view with the
+  count on each line, search by name, tag or resource name (also the
+  areas that are not drawn, with the reason), and each area's list of links
+  out and back. Controls are 44 pixels high on a touch screen; the bar
+  wraps at phone width.
+- **Tests.** `bundle.rs`: the embedded OpenSeadragon, the levels (their
+  count and sizes, odd sides), the flatten, the tiling, the same files for
+  the same picture. `tests/corpus.rs` (no graphics card): the real writer
+  is fed blank pictures of the size the command draws, on XP1-Chapter 1 and
+  Chapter2, and the written `graph.js` and `graph.json` are read back: the
+  same data; every link's area and destination exist; each end's point,
+  at its own area's scale, is inside that area's picture; each drawn area
+  has its level files on disk. `mgv`'s command test (graphics card):
+  Chapter2 at 8 pixels a tile, every file of two runs equal, the level
+  files named and counted as the data says, a layout read back changing
+  nothing, `--png-only`'s two files. The viewer was run under Node with a
+  stub of the document and of OpenSeadragon on the real `graph.js` of both
+  modules (not committed): it builds the sheet and the pages, follows a
+  marker and goes back, shows the graph and the list, and works with the
+  address refused.
+
+Measured (release, this machine, base game, default scale, PNG): XP1-Chapter
+1: 38 areas drawn in 4.6 s, 84 files, 25 MB (sheet.png 1.7 MB). Chapter2:
+77 areas in 7.2 s, 172 files, 57 MB.
+
+Not checked: no browser is on this machine. The page was not opened in
+Firefox, Chromium or Safari; the prototype's file:// run (headless Firefox,
+canvas drawer, inline tile sources) is the evidence for those rules, and
+the new tile source of our own (large areas) was not run in OpenSeadragon
+at all. The phone layout is by the CSS alone.

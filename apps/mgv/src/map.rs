@@ -1,11 +1,12 @@
 //! `mgv map`: a module's areas and links, the layout of its exteriors, a
-//! picture of each linked area and the stitched PNG of the sheet
-//! (docs/module-map-proposal.md).
+//! picture of each linked area, the stitched PNG of the sheet and the web
+//! bundle that shows them (docs/module-map-proposal.md).
 
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail};
 use clap::Args;
+use mgv_map::bundle;
 use mgv_map::layout::{DEFAULT_SCALE, Layout, LayoutFile, Role};
 use mgv_map::sheet::Sheet;
 use mgv_stage::Viewport;
@@ -46,8 +47,8 @@ pub(crate) struct MapArgs {
     /// exteriors.
     #[arg(long)]
     plain: bool,
-    /// Write the pictures (the stitched sheet and each area's) and
-    /// graph.json, and no web pages.
+    /// Write sheet.png and graph.json only, and no web bundle (the areas
+    /// are still drawn, to make the sheet).
     #[arg(long, conflicts_with = "graph_only")]
     png_only: bool,
     /// Write graph.json and stop (no graphics card needed).
@@ -112,23 +113,20 @@ pub(crate) fn run(cli: &Cli, module: &Path, output: &Path, a: &MapArgs) -> Resul
     let layout = Layout::new(&graph, &file, a.scale);
     std::fs::create_dir_all(output).with_context(|| output.display().to_string())?;
     let mut written = Vec::new();
-    let mut write = |name: &str, bytes: &[u8]| -> Result<()> {
-        let p = output.join(name);
-        std::fs::write(&p, bytes).with_context(|| p.display().to_string())?;
-        written.push(p);
-        Ok(())
-    };
-    write("graph.json", graph.to_json_with(&layout).as_bytes())?;
+    if a.graph_only || a.png_only {
+        write(&mut written, output, "graph.json", graph.to_json_with(&layout).as_bytes())?;
+    }
     if a.write_layout {
         let into = output.join("map.toml");
         if let Some(from) = source.as_ref().filter(|p| same_file(p, &into)) {
             bail!("--write-layout would overwrite {}: write into another folder", from.display());
         }
-        write("map.toml", layout.to_toml(&graph).as_bytes())?;
+        write(&mut written, output, "map.toml", layout.to_toml(&graph).as_bytes())?;
     }
 
     let mut rendered = 0;
     let mut failed = Vec::new();
+    let mut web = (!a.png_only && !a.graph_only).then(|| bundle::Bundle::new(output));
     if !a.graph_only {
         if layout.sheet_lowered {
             let want = layout.width * (layout.scale / 2).max(1);
@@ -145,8 +143,6 @@ pub(crate) fn run(cli: &Cli, module: &Path, output: &Path, a: &MapArgs) -> Resul
         let gpu = mg_render::Gpu::headless().ok_or_else(|| anyhow!("no GPU adapter found"))?;
         let mut vp = Viewport::new(&gpu);
         let mut sheet = Sheet::new(&layout);
-        std::fs::create_dir_all(output.join("a"))
-            .with_context(|| output.join("a").display().to_string())?;
         for place in layout.areas.iter().filter(|p| matches!(p.role, Role::Sheet | Role::Page)) {
             let name = &place.resref;
             let px = place.scale.unwrap_or(DEFAULT_SCALE);
@@ -168,11 +164,10 @@ pub(crate) fn run(cli: &Cli, module: &Path, output: &Path, a: &MapArgs) -> Resul
                     drawn.failed_tiles, drawn.tiles
                 );
             }
-            let file = format!("a/{name}.png");
-            let path = output.join(&file);
-            mgv_stage::render::save_png(&drawn.picture, &path)
-                .with_context(|| path.display().to_string())?;
-            written.push(path);
+            if let Some(b) = web.as_mut() {
+                b.add(name, px, &drawn.picture)
+                    .with_context(|| format!("{name}: {}", output.display()))?;
+            }
             if let Some(s) = sheet.as_mut() {
                 s.put(&layout, &graph, name, &drawn.picture);
             }
@@ -188,6 +183,10 @@ pub(crate) fn run(cli: &Cli, module: &Path, output: &Path, a: &MapArgs) -> Resul
                 .with_context(|| path.display().to_string())?;
             written.push(path);
         }
+    }
+    let files = web.as_ref().map_or(0, |b| b.files);
+    if let Some(b) = web {
+        written.extend(b.finish(&graph, &layout).with_context(|| output.display().to_string())?);
     }
 
     if a.json {
@@ -211,6 +210,7 @@ pub(crate) fn run(cli: &Cli, module: &Path, output: &Path, a: &MapArgs) -> Resul
                 "unlinked": count(Role::Unlinked),
             },
             "rendered": rendered,
+            "picture_files": files,
             "failed": failed,
         });
         println!("{}", serde_json::to_string_pretty(&out)?);
@@ -224,6 +224,14 @@ pub(crate) fn run(cli: &Cli, module: &Path, output: &Path, a: &MapArgs) -> Resul
     if !failed.is_empty() {
         bail!("{} areas were not drawn: {}", failed.len(), failed.join(", "));
     }
+    Ok(())
+}
+
+/// Writes `name` into `dir` and lists it in `written`.
+fn write(written: &mut Vec<PathBuf>, dir: &Path, name: &str, bytes: &[u8]) -> Result<()> {
+    let p = dir.join(name);
+    std::fs::write(&p, bytes).with_context(|| p.display().to_string())?;
+    written.push(p);
     Ok(())
 }
 
@@ -323,10 +331,29 @@ mod tests {
         assert!(window(d.x, d.y) > 4 * mirrored, "{}: north is up", d.tag);
     }
 
-    /// `mgv map` on a shipped module writes the sheet, each linked area's
-    /// picture and graph.json, the same bytes twice.
+    /// Every file under `dir`, by path relative to it, with its bytes.
+    fn files(dir: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+        fn walk(root: &Path, at: &Path, out: &mut std::collections::BTreeMap<String, Vec<u8>>) {
+            for e in std::fs::read_dir(at).unwrap() {
+                let p = e.unwrap().path();
+                if p.is_dir() {
+                    walk(root, &p, out);
+                } else {
+                    let name = p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
+                    out.insert(name, std::fs::read(&p).unwrap());
+                }
+            }
+        }
+        let mut out = Default::default();
+        walk(dir, dir, &mut out);
+        out
+    }
+
+    /// `mgv map` on a shipped module writes the web bundle (the page, the
+    /// data, the sheet and each linked area's levels), the same bytes
+    /// twice; `--png-only` writes the sheet and graph.json alone.
     #[test]
-    fn map_writes_the_sheet_the_pictures_and_the_graph() {
+    fn map_writes_the_bundle_the_sheet_and_the_graph() {
         let root = mg_testkit::corpus!();
         let Some(module) = module(&root) else { return };
         mg_testkit::gpu::hold();
@@ -348,32 +375,66 @@ mod tests {
         };
         let a = run("one", &["--write-layout"]);
         let b = run("two", &["--write-layout"]);
-        let graph: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(a.join("graph.json")).unwrap()).unwrap();
+        let (fa, fb) = (files(&a), files(&b));
+        assert_eq!(fa.keys().collect::<Vec<_>>(), fb.keys().collect::<Vec<_>>());
+        for (name, bytes) in &fa {
+            assert!(bytes == &fb[name], "{name}: the same bytes twice");
+        }
+        for f in [
+            "index.html",
+            "viewer.js",
+            "viewer.css",
+            "openseadragon.min.js",
+            "openseadragon-LICENSE.txt",
+            "graph.js",
+            "graph.json",
+            "sheet.png",
+            "map.toml",
+            "a/a11_town_farm.png",
+        ] {
+            assert!(fa.contains_key(f), "{f}");
+        }
+        let graph: serde_json::Value = serde_json::from_slice(&fa["graph.json"]).unwrap();
         assert_eq!(graph["layout"]["width"], 127);
-        let pictures = std::fs::read_dir(a.join("a")).unwrap().count();
-        assert_eq!(pictures, 77, "every linked area has a picture");
-        let sheet = std::fs::read(a.join("sheet.png")).unwrap();
-        let decoded = png::Decoder::new(std::io::Cursor::new(&sheet)).read_info().unwrap();
+        let pictures = graph["pictures"].as_object().unwrap();
+        assert_eq!(pictures.len(), 77, "every linked area has a picture");
+        let levels: usize = pictures.values().map(|p| p["levels"].as_array().unwrap().len()).sum();
+        let in_a = fa.keys().filter(|k| k.starts_with("a/")).count();
+        assert_eq!(in_a, levels, "a file for each level, and no other");
+        assert!(
+            !fa.keys().any(|k| k.starts_with("a/") && !levels_name(k)),
+            "the files are named a/RESREF.EXT or a/RESREF.N.EXT"
+        );
+        let decoded =
+            png::Decoder::new(std::io::Cursor::new(&fa["sheet.png"])).read_info().unwrap();
         assert_eq!(
             (decoded.info().width, decoded.info().height),
             (127 * 4, 75 * 4),
             "half the scale"
         );
-        for f in ["graph.json", "sheet.png", "map.toml", "a/a11_town_farm.png"] {
-            assert_eq!(std::fs::read(a.join(f)).unwrap(), std::fs::read(b.join(f)).unwrap(), "{f}");
-        }
         // The written layout, given back, changes nothing.
         let c = run("three", &["--layout", a.join("map.toml").to_str().unwrap(), "--plain"]);
-        assert_eq!(
-            std::fs::read(a.join("graph.json")).unwrap(),
-            std::fs::read(c.join("graph.json")).unwrap()
-        );
+        assert_eq!(fa["graph.json"], std::fs::read(c.join("graph.json")).unwrap());
         assert_ne!(
-            sheet,
+            fa["sheet.png"],
             std::fs::read(c.join("sheet.png")).unwrap(),
             "--plain leaves the lines out"
         );
+        // --png-only: the sheet and graph.json, no page, no pictures.
+        let d = files(&run("four", &["--png-only"]));
+        assert_eq!(d.keys().collect::<Vec<_>>(), ["graph.json", "sheet.png"]);
+        assert_eq!(d["sheet.png"], fa["sheet.png"]);
+        let plain: serde_json::Value = serde_json::from_slice(&d["graph.json"]).unwrap();
+        assert!(plain.get("pictures").is_none());
         std::fs::remove_dir_all(&out).unwrap();
+    }
+
+    /// `a/RESREF.EXT` or `a/RESREF.2.EXT`.
+    fn levels_name(k: &str) -> bool {
+        let rest = k.strip_prefix("a/").unwrap();
+        let parts: Vec<_> = rest.split('.').collect();
+        matches!(parts.len(), 2 | 3)
+            && parts.last() == Some(&"png")
+            && (parts.len() == 2 || matches!(parts[1], "2" | "4"))
     }
 }
