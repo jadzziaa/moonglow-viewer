@@ -273,8 +273,8 @@ mgv lint mymodel.mdl --notes
   ```
 
   A line of the file that is wrong is an error with its line number. An
-  area given `at` stays there and the others do not move for it. A skipped
-  area's links leave the map.
+  area given `at` stays there and the others do not move for it; `at` is
+  0 to 16384 tiles. A skipped area's links leave the map.
   **How sure a link is** (the marker): *static*: the door or trigger's
   `LinkedTo` leads where the game takes it (a door by its tag, else a
   waypoint; among several of one tag, the one loaded last): full color,

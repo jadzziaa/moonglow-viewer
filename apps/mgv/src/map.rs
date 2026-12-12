@@ -129,15 +129,17 @@ pub(crate) fn run(cli: &Cli, module: &Path, output: &Path, a: &MapArgs) -> Resul
     let mut web = (!a.png_only && !a.graph_only).then(|| bundle::Bundle::new(output));
     if !a.graph_only {
         if layout.sheet_lowered {
-            let want = layout.width * (layout.scale / 2).max(1);
+            let side = u64::from(layout.width.max(layout.height));
+            let first = (layout.scale / 2).max(1);
+            let max = mgv_map::layout::MAX_SHEET_SIDE;
             eprintln!(
-                "mgv: the sheet is {} by {} tiles: at {} pixels a tile it would be {want} pixels \
-                 across, past {}; drawn at {} pixels a tile",
+                "mgv: the sheet is {} by {} tiles: at {first} pixels a tile its longer side would \
+                 be {} pixels, past {max}; drawn at {} pixels a tile{}",
                 layout.width,
                 layout.height,
-                (layout.scale / 2).max(1),
-                mgv_map::layout::MAX_SHEET_SIDE,
-                layout.sheet_scale
+                side * u64::from(first),
+                layout.sheet_scale,
+                if side > u64::from(max) { ", still past it (the least scale)" } else { "" },
             );
         }
         let gpu = mg_render::Gpu::headless().ok_or_else(|| anyhow!("no GPU adapter found"))?;

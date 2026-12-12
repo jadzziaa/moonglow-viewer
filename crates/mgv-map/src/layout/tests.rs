@@ -352,6 +352,8 @@ fn a_bad_layout_file_is_an_error_with_its_line() {
     let e = bad("scale = 64\n[areas.a]\nat = [1, -2]\n");
     assert_eq!(e.line, Some(2), "{e}");
     assert!(e.message.contains("not below 0"), "{e}");
+    let e = bad("[areas.a]\nat = [900000, 5]\n");
+    assert!(e.message.contains("past 16384 tiles"), "{e}");
     let e = bad("scale = 9000\n");
     assert_eq!(e.line, Some(1), "{e}");
     let e = bad("[areas.a]\nat = [1, 2]\nskip = true\n");

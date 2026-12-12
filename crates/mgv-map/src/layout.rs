@@ -223,6 +223,13 @@ impl LayoutFile {
             if let Some([x, y]) = rule.at.filter(|[x, y]| *x < 0 || *y < 0) {
                 return fail(line, format!("{name}: at = [{x}, {y}]: tiles, not below 0"));
             }
+            let far = i64::from(MAX_SHEET_SIDE);
+            if let Some([x, y]) = rule.at.filter(|[x, y]| *x > far || *y > far) {
+                return fail(
+                    line,
+                    format!("{name}: at = [{x}, {y}]: past {far} tiles, no sheet can show it"),
+                );
+            }
             if rule.at.is_some() && (rule.skip || rule.sheet == Some(false)) {
                 return fail(line, format!("{name}: at places an area that is not on the sheet"));
             }
@@ -558,8 +565,11 @@ impl Layout {
 
         let mut sheet_scale = (scale / 2).max(1);
         let side = width.max(height) as u32;
-        let sheet_lowered = side > 0 && side * sheet_scale > MAX_SHEET_SIDE;
+        let sheet_lowered =
+            side > 0 && u64::from(side) * u64::from(sheet_scale) > u64::from(MAX_SHEET_SIDE);
         if sheet_lowered {
+            // At least a pixel a tile: a sheet wider than the limit then
+            // (thousands of unlinked groups side by side) is said, not refused.
             sheet_scale = (MAX_SHEET_SIDE / side).max(1);
         }
         let areas = (0..n)
