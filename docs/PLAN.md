@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T10:13:28Z }
+generated: { by: claude-code/claude-fable-5-2, at: 2026-12-10T10:37:18Z }
 ---
 
 # Moonglow Viewer: Plan
@@ -1982,11 +1982,31 @@ line's `area_s_arguments` (the new options) and
 `a_shipped_module_s_area_is_drawn_whole` (Chapter 1's prison pitched:
 what it shows fills more than 0.85 of the picture, centered).
 
-### 10.24 Moonglow Toolset 5.23.0 (2026-12-12)
+### 10.24 A map picture of an area, for the module map (prototype, 2026-12-10)
+
+The owner ruled option A for each of the proposal's decisions MM-1 to
+MM-13 on 2026-12-10: `mgv map` is in the viewer, on the toolset's crates.
+
+[The module map proposal](module-map-proposal.md) needs an area's picture
+at a known scale: `mgv area --map-scale PIXELS` (hidden, a prototype)
+draws exactly the area's grid, straight down, north up. Requests to the
+toolset, each with the viewer's way to work without it, are in the
+proposal's section 6:
+
+- An orthographic camera in `mg-render`. The viewer's way: a camera far
+  away with a narrow lens (`mgv_stage::area::map_camera`, field of view
+  0.004 radians), its near and far planes 200 m each side of the ground.
+- `mg_edit::transition` (what a `LinkedTo` leads to) for the viewer. The
+  prototype's scripts repeat the rule; the command would take `mg-edit` as
+  a dependency.
+- A list of a script's jump calls from the toolset's NWScript parser. The
+  prototype scans the text.
+
+### 10.25 Moonglow Toolset 5.23.0 (2026-12-12)
 
 Every toolset crate and egui_dock move from the tag `v5.21.1` to `v5.23.0`,
 the owner's order of work ("Viewer order: repin, map, locks") putting the
-pin first, before the module map takes `mg-edit` (§10.25). The two releases
+pin first, before the module map takes `mg-edit` (§10.24). The two releases
 change the toolset's editor (the area view's tile tools and header,
 context menus, wrapped lines in the script editor); nothing in the
 viewer's code changes. Checked on augbench: the whole suite (release and

@@ -1,7 +1,12 @@
 # Update log
 
 ## 2026-12-12
-* **Update**: [The plan](PLAN.md) §10.24: the toolset pin moves from v5.21.1 to v5.23.0, releases of the toolset's editor; the viewer's code and pictures are unchanged.
+* **Update**: [The plan](PLAN.md) §10.25: the toolset pin moves from v5.21.1 to v5.23.0, releases of the toolset's editor; the viewer's code and pictures are unchanged.
+
+## 2026-12-10
+* **Update**: [Module map](module-map-proposal.md): the owner ruled option A for each of MM-1 to MM-13 ("MM-1: A, ... MM-13: A"). The proposal is stable. Phase M1 is the next work.
+* **Update**: [The plan](PLAN.md) §10.24: `mgv area --map-scale` (hidden), the map picture of [the module map proposal](module-map-proposal.md), and its three requests to the toolset. The proposal gains MM-13 (what is drawn on the stitched PNG) and says more exactly what was checked.
+* **Creation**: [Module map](module-map-proposal.md): a proposal for `mgv map`, which stitches a module's exteriors into one sheet and writes a static web viewer where interiors are linked pages. It holds the research (transitions, scripted jumps, Project Zomboid's web maps), the design, the phases, and the decisions MM-1 to MM-12. A prototype is in `tools/module-map-proto/`, with a hidden `mgv area --map-scale`.
 
 ## 2026-12-08
 * **Update**: [The plan](PLAN.md) §8: 0.9.1, with the framing of `mgv area` and its `--exposure` and `--even-light` (§10.23).

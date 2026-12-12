@@ -44,6 +44,11 @@ pub struct AreaShot {
     /// Brightness in stops: the picture's light times 2 to this power (0:
     /// as drawn, true to the game).
     pub exposure: f32,
+    /// A map picture (the module map's prototype): this many pixels a
+    /// tile, straight down, north up, the picture exactly the area's
+    /// grid (`Width` × `Height` tiles), so that a point of the area is a
+    /// known pixel. The shot's size, yaw, pitch and zoom do not count.
+    pub map_scale: Option<u32>,
 }
 
 impl Default for AreaShot {
@@ -56,6 +61,7 @@ impl Default for AreaShot {
             fog: false,
             even_light: false,
             exposure: 0.0,
+            map_scale: None,
         }
     }
 }
@@ -247,6 +253,9 @@ pub fn area_picture(
     if points.is_empty() {
         points = frame_points(&area);
     }
+    if let Some(px) = a.map_scale {
+        return Ok(map_picture(gpu, viewport, game, &area, &scene, &view, a, px));
+    }
     let mut cam = area_camera(&Shot { zoom: 1.0, ..a.shot.clone() }, &points);
     // (Fitted again to what the tiles show: a tile drawn black, as the
     // margins of interiors are, is no part of the picture.)
@@ -293,6 +302,64 @@ pub fn area_picture(
     })
 }
 
+/// The field of view of a map picture's camera: the renderer has no
+/// orthographic camera, so the map is taken from far away through a
+/// narrow lens (a wall 10 m high at the edge of a 32-tile area leans by
+/// under a twentieth of a meter).
+const MAP_FOV: f32 = 0.004;
+/// A map picture's camera leans this far from straight down, where the
+/// view's up vector would be undefined.
+const MAP_PITCH: f32 = std::f32::consts::FRAC_PI_2 - 0.0005;
+
+/// The camera of a map picture over an area `width` by `height` tiles:
+/// its grid fills the picture, north up.
+pub fn map_camera(width: u32, height: u32) -> mg_render::Camera {
+    let (w, h) = (width.max(1) as f32 * TILE_SIZE, height.max(1) as f32 * TILE_SIZE);
+    let target = Vec3::new(w / 2.0, h / 2.0, 0.0);
+    let distance = h / 2.0 / (MAP_FOV / 2.0).tan();
+    let dir = Vec3::new(0.0, -MAP_PITCH.cos(), MAP_PITCH.sin());
+    mg_render::Camera {
+        eye: target + dir * distance,
+        target,
+        fov_y: MAP_FOV,
+        near: distance - 200.0,
+        far: distance + 200.0,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn map_picture(
+    gpu: &mg_render::Gpu,
+    viewport: &mut Viewport,
+    game: &GameData,
+    area: &AreaModel,
+    scene: &AreaScene,
+    view: &View,
+    a: &AreaShot,
+    px: u32,
+) -> AreaPicture {
+    let size = (area.width.max(1) * px, area.height.max(1) * px);
+    let camera = map_camera(area.width, area.height);
+    let mut drawn = scene.scene(area, view);
+    let mut sims = HashMap::new();
+    drawn.particles = scene.particles(area, view, &mut sims, 0.0, camera.view());
+    if let Some(bg) = a.shot.background {
+        drawn.background = bg;
+    }
+    let renderer = viewport.renderer();
+    renderer.game_shaders = a.shot.game_shaders;
+    renderer.game_background = false;
+    let targets = viewport.draw(gpu, &game.resman, &drawn, &camera, size);
+    let mut picture = gpu.read_rgba(&targets.color);
+    exposed(&mut picture, a.exposure);
+    AreaPicture {
+        picture,
+        tiles: area.tiles.len(),
+        failed_tiles: scene.failed_tiles(area, &[]).len(),
+        objects: area.objects.iter().filter(|o| view.shows(o.kind)).count(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -324,6 +391,32 @@ mod tests {
             assert!(north.y > south.y, "north up");
             let (west, east) = (seen(Vec3::new(0.0, 15.0, 0.0)), seen(Vec3::new(20.0, 15.0, 0.0)));
             assert!(east.x > west.x, "east right");
+        }
+    }
+
+    /// A map picture's camera puts the corners of the area's grid at the
+    /// corners of the picture, north up, and a wall's top within a
+    /// hundredth of a tile of its foot.
+    #[test]
+    fn a_map_camera_puts_the_grid_on_the_picture() {
+        let camera = map_camera(2, 3);
+        let clip = camera.projection(2.0 / 3.0) * camera.view();
+        let seen = |x: f32, y: f32, z: f32| {
+            let c = clip * Vec3::new(x, y, z).extend(1.0);
+            assert!(c.z / c.w > 0.0 && c.z / c.w < 1.0, "in the depth range");
+            c.truncate().truncate() / c.w
+        };
+        for (p, want) in [
+            ((0.0, 0.0), (-1.0, -1.0)),
+            ((20.0, 0.0), (1.0, -1.0)),
+            ((0.0, 30.0), (-1.0, 1.0)),
+            ((20.0, 30.0), (1.0, 1.0)),
+        ] {
+            let s = seen(p.0, p.1, 0.0);
+            assert!((s.x - want.0).abs() < 2e-3 && (s.y - want.1).abs() < 2e-3, "{p:?} at {s}");
+            let top = seen(p.0, p.1, 10.0);
+            // (A hundredth of a tile: 0.1 m of 20 m across is 0.01 in device units.)
+            assert!((top - s).length() < 0.01, "a wall at {p:?} leans by {}", (top - s).length());
         }
     }
 
