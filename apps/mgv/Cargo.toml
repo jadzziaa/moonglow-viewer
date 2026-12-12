@@ -31,3 +31,4 @@ workspace = true
 
 [dev-dependencies]
 mg-testkit.workspace = true
+png.workspace = true

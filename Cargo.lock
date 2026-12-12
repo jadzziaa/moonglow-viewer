@@ -2805,6 +2805,7 @@ dependencies = [
  "mgv-map",
  "mgv-mdl",
  "mgv-stage",
+ "png",
  "serde_json",
 ]
 
@@ -2847,9 +2848,12 @@ dependencies = [
 name = "mgv-map"
 version = "0.9.1"
 dependencies = [
+ "ab_glyph",
+ "epaint_default_fonts 0.36.2",
  "mg-core",
  "mg-edit",
  "mg-gff",
+ "mg-image",
  "mg-module",
  "mg-resman",
  "mg-rules",
@@ -2857,6 +2861,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "toml",
 ]
 
 [[package]]

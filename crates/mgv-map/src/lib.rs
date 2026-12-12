@@ -8,7 +8,9 @@
 //! jump function is a scripted link, graded by what its text names
 //! ([`Grade`]).
 
+pub mod layout;
 pub mod scan;
+pub mod sheet;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -97,6 +99,8 @@ pub enum Grade {
     Guessed,
     /// A script jumps, and its text does not give one area.
     Unknown,
+    /// The builder's layout file says it (`[[links]]`).
+    Manual,
 }
 
 /// A way from one place to another: a door, a trigger, or a placeable
@@ -145,6 +149,8 @@ pub struct Counts {
     pub dangling: usize,
     pub guessed: usize,
     pub unknown: usize,
+    /// Links the layout file adds.
+    pub manual: usize,
     /// Links whose tag more than one area's object has.
     pub shared_tags: usize,
     /// Areas no link leads from or to.
@@ -408,15 +414,7 @@ impl Graph {
 
         counts.areas = areas.len();
         counts.exteriors = areas.iter().filter(|a| !a.interior).count();
-        counts.unlinked = areas
-            .iter()
-            .filter(|a| {
-                !links.iter().any(|l| {
-                    (l.area == a.resref || l.to_area.as_ref() == Some(&a.resref))
-                        && l.to_area.as_ref() != Some(&l.area)
-                })
-            })
-            .count();
+        counts.unlinked = unlinked(&areas, &links);
         Ok(Graph {
             name: name_of(&ifo, "Mod_Name").unwrap_or_default(),
             tag: text(&ifo, "Mod_Tag"),
@@ -435,10 +433,39 @@ impl Graph {
         s
     }
 
+    /// The graph and its layout as JSON (graph.json): the same input gives
+    /// the same bytes.
+    pub fn to_json_with(&self, layout: &layout::Layout) -> String {
+        #[derive(Serialize)]
+        struct Both<'a> {
+            #[serde(flatten)]
+            graph: &'a Graph,
+            layout: &'a layout::Layout,
+        }
+        let mut s = serde_json::to_string_pretty(&Both { graph: self, layout })
+            .expect("a graph serializes");
+        s.push('\n');
+        s
+    }
+
     /// The area of `resref`, if the graph has it.
     pub fn area(&self, resref: &str) -> Option<&Area> {
         self.areas.iter().find(|a| a.resref == resref)
     }
+}
+
+/// How many areas no link leads from or to (a link inside one area does
+/// not count).
+pub(crate) fn unlinked(areas: &[Area], links: &[Link]) -> usize {
+    areas
+        .iter()
+        .filter(|a| {
+            !links.iter().any(|l| {
+                (l.area == a.resref || l.to_area.as_ref() == Some(&a.resref))
+                    && l.to_area.as_ref() != Some(&l.area)
+            })
+        })
+        .count()
 }
 
 #[cfg(test)]

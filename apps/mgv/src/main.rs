@@ -16,6 +16,8 @@ use mgv_stage::camera::View;
 use mgv_stage::headless::{self, Shot};
 use mgv_stage::{Stage, Viewport};
 
+mod map;
+
 #[derive(Parser)]
 #[command(name = "mgv", version, about = "Moonglow Viewer's command-line tool")]
 struct Cli {
@@ -71,8 +73,10 @@ enum Cmd {
         shot: AreaArgs,
     },
     /// Maps a module: its areas and the links between them (doors,
-    /// triggers, scripted jumps), written to a folder. With --graph-only,
-    /// the links alone, as graph.json (no graphics card needed).
+    /// triggers, scripted jumps), a picture of each linked area, and the
+    /// exteriors laid out on one stitched sheet, written to a folder. With
+    /// --graph-only, the links and the layout alone, as graph.json (no
+    /// graphics card needed).
     Map {
         /// The module: a .mod file, a module folder, or a nasher project
         /// (its folder or nasher.cfg). Its haks are read in its hak list's
@@ -81,12 +85,8 @@ enum Cmd {
         /// The folder to write into (made if missing).
         #[arg(short, long)]
         output: PathBuf,
-        /// Write graph.json and stop.
-        #[arg(long)]
-        graph_only: bool,
-        /// Print what was written and the counts as JSON.
-        #[arg(long)]
-        json: bool,
+        #[command(flatten)]
+        map: map::MapArgs,
     },
     /// Renders a model turning once around, as an animated PNG (or frames).
     Turntable {
@@ -320,10 +320,14 @@ struct AreaArgs {
     /// shaders draw, as in `render`).
     #[arg(long)]
     no_game_shaders: bool,
-    /// A map picture (experimental, the module map's prototype): this
-    /// many pixels a tile, straight down, north up, the picture exactly
-    /// the area's grid. --size, --yaw, --pitch and --zoom do not count
-    #[arg(long, value_name = "PIXELS", hide = true)]
+    /// A map picture: this many pixels a tile (4 to 512), straight down,
+    /// north up, the picture exactly the area's grid, so that a point of
+    /// the area is a known pixel: meters (X, Y) in an area HEIGHT tiles
+    /// high is at pixel (X / 10 * PIXELS, (HEIGHT - Y / 10) * PIXELS).
+    /// The camera is far away and its lens narrow (the renderer has no
+    /// orthographic camera). --size, --yaw, --pitch and --zoom do not
+    /// count.
+    #[arg(long, value_name = "PIXELS")]
     map_scale: Option<u32>,
 }
 
@@ -699,28 +703,7 @@ fn run(cli: Cli) -> Result<()> {
                 .with_context(|| format!("writing {}", out.display()))?;
             eprintln!("{}", out.display());
         }
-        Cmd::Map { module, output, graph_only, json } => {
-            let game = module_game(&cli, module)?;
-            let graph =
-                mgv_map::Graph::read(&game).map_err(|e| anyhow!("{}: {e}", module.display()))?;
-            for (area, why) in &graph.unread {
-                eprintln!("mgv: warning: {area}: not read ({why})");
-            }
-            if !graph_only {
-                bail!(
-                    "mgv map draws its sheet and web pages in a later version: pass --graph-only"
-                );
-            }
-            std::fs::create_dir_all(output).with_context(|| output.display().to_string())?;
-            let file = output.join("graph.json");
-            std::fs::write(&file, graph.to_json()).with_context(|| file.display().to_string())?;
-            if *json {
-                let out = serde_json::json!({ "written": [file], "counts": graph.counts });
-                println!("{}", serde_json::to_string_pretty(&out)?);
-            } else {
-                eprintln!("{}", file.display());
-            }
-        }
+        Cmd::Map { module, output, map } => map::run(&cli, module, output, map)?,
         Cmd::Turntable { input, output, frames, frames_only, shot } => {
             if let (Some(o), false) = (output, frames_only) {
                 check_movie(o, shot.transparent)?;
@@ -1947,7 +1930,6 @@ mod tests {
             args.extend(extra);
             Cli::try_parse_from(args).unwrap()
         };
-        assert!(super::run(parse(&[])).is_err(), "the sheet is not drawn yet");
         super::run(parse(&["--graph-only"])).unwrap();
         let graph: serde_json::Value =
             serde_json::from_slice(&std::fs::read(out.join("graph.json")).unwrap()).unwrap();

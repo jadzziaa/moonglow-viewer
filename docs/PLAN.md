@@ -2063,3 +2063,94 @@ bytes twice), the scan's own (comments, `StartNewModule`'s module, broken
 text), the corpus test `the_base_game_s_modules_link_as_measured`, and
 the command line's `map_writes_a_module_s_graph`.
 
+
+### 10.27 The module map, phase M2: the layout, the map pictures, the sheet (2026-12-12)
+
+`mgv map MODULE -o DIR` without `--graph-only` now draws every linked
+area as a map picture, lays the exteriors out on one sheet and writes the
+stitched PNG. New in `mgv-map`: `layout` (no graphics card) and `sheet`
+(one image buffer). New in `mgv`: `map.rs`, the command's body.
+
+- **The layout** is a port of the prototype's `build.mjs`, rule for rule:
+  guessed jumps inside one area are dropped; an area is on the sheet when
+  it has no interior flag (MM-2); an area with no links leaves the sheet
+  and is listed (role `unlinked`, no picture); edge transitions (within
+  1.5 tiles of an edge) first, a gap of 1 tile, an area on a placed one
+  pushed farther out; groups side by side, the largest first, 3 tiles
+  apart; the start is the entry area when it is an exterior, else the
+  largest; the `fits` rule as in the prototype (the transition is on an
+  edge, the way arrives at the edge that faces it, and the destination
+  lies where the transition says). The result is a `Layout`: each area's
+  role (`sheet`, `page`, `skipped`, `unlinked`), its scale and place in
+  tiles, the lines with `fits`, the sheet's size.
+- **The layout file** is `map.toml` beside the module (inside a module
+  folder) or `--layout FILE`: `scale`, `[areas.RESREF]` with `at = [x, y]`
+  (tiles from the sheet's west and north edges), `sheet = false/true`,
+  `skip = true`, and `[[links]] from = "AREA:TAG" to = "AREA:TAG"`. A
+  mistake is an error with its line (a syntax error, an unknown key, a
+  negative `at`, `at` on an area that is not on the sheet, a scale out of
+  4 to 512, a link end that is not `AREA:TAG`, an area the module lacks);
+  it never panics. A file link is a new grade `Manual` in `graph.json`
+  (counted in `counts.manual`); its ends are the place of a link with that
+  tag where the graph has one, else the area's middle. `--write-layout`
+  writes the layout, with the file's changes, as `DIR/map.toml` (never over
+  the file it was read from), and the written file reads back as the same
+  layout.
+- **Pictures.** One graphics device and one viewport for the whole run,
+  areas in sequence; each full picture is written as `DIR/a/RESREF.png`
+  (the bundle's format is still an open question; M3 converts), drawn
+  into the sheet and dropped. Sheet areas are at `--scale` (default 64, or
+  the file's) with roofs and no fade; a page at the smaller of 1.5 times
+  that and the scale that keeps its longer side under 2048 pixels (a
+  multiple of 4, at least 4), with the faded parts left out and 1.5 stops
+  brighter (MM-6, MM-9). Objects are drawn (`--no-objects`), by day
+  (`--night`). `mgv area --map-scale` is public, with its help text.
+- **The stitched `sheet.png`** is at half the area scale (32 pixels a tile
+  by default) on black; a side over 16,384 pixels lowers the scale and
+  prints a message (MM-8). It draws each area's name and the lines between
+  exteriors, solid green where the layout fits the transition, dashed
+  red where not (MM-13); `--plain` leaves both out. Text is drawn as the
+  contact sheets draw it (ab_glyph, the bundled Hack), the 30 lines of
+  glyph code copied from `mgv-gallery` rather than shared.
+- **`graph.json`** gains `layout` (also with `--graph-only`: it needs no
+  graphics card): the scale, the sheet's size in tiles and its scale, each
+  area's place and role, the lines with `fits`. The same input gives the
+  same bytes. `--json` prints what was written, the counts, lines fitting
+  of total, the sheet's size, whether its scale was lowered, how many
+  areas are on the sheet, pages, skipped and unlinked. `--png-only` is
+  accepted (it excludes the web pages of M3, which do not exist yet).
+
+Departures from the prototype. A skipped area's links leave the map
+(areas that only it linked become unlinked). A link from the file is a line
+that never fits and does not place an area. A layout file's `at` is applied
+after the automatic layout, so the other areas stay where they were and
+the lines' `fits` are computed on the final places. An unlinked area stays
+off the sheet even if the file says `sheet = true`. `Counts.unlinked` is
+recomputed after the file's links.
+
+Measured (release, this machine, base game, objects drawn, every linked
+area at full size to disk): the layout matches the prototype's numbers
+exactly. XP1-Chapter 1: 4 of 10 lines fit, sheet 1472 by 1472 pixels
+(46 by 46 tiles), 6 areas on the sheet, 32 pages, 1 unlinked, 38 pictures
+in 2.9 s. Chapter2: 16 of 27 lines fit, sheet 4064 by 2400 pixels (127 by
+75 tiles), 15 on the sheet, 62 pages, 2 unlinked, 77 pictures in 6.3 s
+(44 MB of PNG). No two areas of the sheet touch. The sheets were looked
+at: names are readable, the green lines cross the gaps, the dashed ones
+mark the contradictions (Hilltop East's south edge to the Foothills, High
+Forest, the three Charwood areas).
+
+Tests: the layout's unit tests on authored graphs (each side with the two
+ends level, the overlap push, groups side by side largest first, the entry
+and the largest start, unlinked areas off the sheet, `fits` true and
+false, a long chain lowering the sheet scale, the page scale, each file
+override, a manual link, the bad files and their lines, the written file
+read back); the sheet's (a picture shrunk and put, the gap black, a green
+line); the corpus test `the_base_game_s_modules_lay_out_as_the_prototype_did`
+(the numbers above, no overlaps, the same bytes twice); and, with a GPU,
+`a_door_is_drawn_at_its_computed_pixel` (a map picture with objects
+differs from one without at the pixel the map computes for a door of
+Chapter2's East Road, and not at its mirror image, so north is up and the
+formula holds) and `map_writes_the_sheet_the_pictures_and_the_graph`
+(Chapter2 at 8 pixels a tile: sheet, 77 pictures, `graph.json`,
+`map.toml`, the same bytes twice, a layout read back giving the same
+`graph.json`, `--plain` changing the sheet).
