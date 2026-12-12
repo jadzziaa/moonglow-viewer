@@ -50,6 +50,11 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.10.0" date="2026-12-12">
+      <description>
+        <p>mgv map maps a module: its areas and the links between them, drawn as a stitched sheet of the exteriors and a web page that follows the doors and transitions. mgv --lock shares the graphics card with other programs that take the same locks.</p>
+      </description>
+    </release>
     <release version="0.9.1" date="2026-12-08">
       <description>
         <p>mgv area fits the camera to what the area's tiles show, from above and at any angle. The new options --exposure and --even-light make dark interiors easier to see.</p>

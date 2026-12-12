@@ -1,6 +1,7 @@
 # Update log
 
 ## 2026-12-12
+* **Update**: [The plan](PLAN.md) §8: 0.10.0 on toolset 5.24.0, with the module map (`mgv map`, §10.26 to §10.28) and `mgv --lock` (§10.29).
 * **Update**: [The plan](PLAN.md) §10.30: the toolset pin moves from v5.23.0 to v5.24.0, releases of the toolset's editor; the viewer's code and pictures are unchanged.
 * **Feature**: [The plan](PLAN.md) §10.29 and [the command line](manual/05-command-line.md): `mgv --lock` (the quiet lock shared and a GPU slot for the commands that open a device; exit status 75 where they stay held; `MOONGLOW_LOCK_WAIT`), as §10.15 planned.
 * **Update**: [Module map](module-map-proposal.md) §7 and [the plan](PLAN.md) §10.28: MM-12 amended by the owner ("Map pictures: A"): the bundle's area pictures are JPEG at quality 85, the stitched sheet PNG; [the command line](manual/05-command-line.md) says so.
