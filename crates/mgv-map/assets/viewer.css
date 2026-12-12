@@ -61,9 +61,13 @@
 @keyframes mm-ping { from { transform: scale(.25); opacity: 1; } to { transform: scale(1); opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .mm-ping { animation: none; } }
 
+.mm [hidden] { display: none !important; } /* a display rule never shows what the page hid */
 .mm-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 10px; background: var(--mm-panel); border-top: 1px solid var(--mm-line); font-size: 12px; color: var(--mm-dim); }
 .mm-key { display: inline-flex; align-items: center; gap: 6px; }
 .mm-key-text { flex-basis: 100%; }
+.mm-key .mm-n { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--mm-page); flex: none; }
+.mm-key .mm-n.exterior { border-radius: 2px; background: #3b3524; box-shadow: inset 0 0 0 1.5px var(--mm-sheet); }
+.mm-key .mm-n.underground { background: #8f7fd6; }
 .mm-key .mm-m { width: 14px; height: 14px; border-width: 1.5px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .7); cursor: default; flex: none; }
 .mm-links { background: var(--mm-panel); border-top: 1px solid var(--mm-line); padding: 0 10px; }
 .mm-links:empty { display: none; }

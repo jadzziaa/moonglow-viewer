@@ -207,6 +207,15 @@
       item.appendChild(document.createTextNode(l[1]));
     });
     legend.appendChild(h("span", "mm-key mm-key-text", "Dashed line: the two exteriors do not lie as the door says"));
+    // The graph's own key: its nodes are areas, not markers.
+    var graphKey = root.appendChild(h("div", "mm-legend"));
+    [["mm-n exterior", "An exterior (on the sheet)"], ["mm-n", "An interior"], ["mm-n underground", "Underground"]].forEach(function (l) {
+      var item = graphKey.appendChild(h("span", "mm-key"));
+      item.appendChild(h("i", l[0]));
+      item.appendChild(document.createTextNode(l[1]));
+    });
+    graphKey.appendChild(h("span", "mm-key mm-key-text", "A number: the links between the two. Dashed: guessed from a script"));
+    graphKey.hidden = true;
     var list = root.appendChild(h("div", "mm-links"));
 
     if (!names.length) {
@@ -430,6 +439,7 @@
       graphEl.hidden = !graph;
       osdEl.style.visibility = graph ? "hidden" : "";
       legend.hidden = graph;
+      graphKey.hidden = !graph;
       tabSheet.setAttribute("aria-pressed", s.view === "sheet" || (s.view === "area" && onSheet(s.area)));
       tabGraph.setAttribute("aria-pressed", graph);
       back.disabled = !past.length;
