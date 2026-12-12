@@ -154,6 +154,7 @@ crates above it in this table.
 | `mgv-library` | Where things come from: the install, extra folders, haks, modules and the opened file's folder as layers; editor buffers as an in-memory layer; file-type detection; watching files for changes; caches of parsed models |
 | `mgv-stage` | What is shown, without a window: actors (model instances with their animation, particles, dangly meshes and lights) hanging from each other's nodes; blueprints, 2DA rows and visual effects turned into actors; lighting rigs; walkmeshes; the overlay renderer and picking; the camera; stepping time; offscreen rendering of stills and turntables |
 | `mgv-gallery` | Batch rendering: a selection of resources to images, an HTML index and a JSON manifest |
+| `mgv-map` | The module map: a module's areas and the links between them (doors, triggers, scripted jumps) as the game resolves them, their layout on one sheet, and the web bundle (§10.26) |
 | `mgv-ui` | The egui application |
 | `apps/moonglow-viewer` | The GUI |
 | `apps/mgv` | The command-line tool |
@@ -2014,3 +2015,51 @@ debug, 182 passed, 19 ignored, the GPU suites on one device), the screens
 (14), clippy and rustfmt; and `mgv area` (Chapter 2's `a11_town_farm` and
 `a08_barracks` with their objects), `mgv render c_wolf` and `plc_chest1`
 give the same bytes at both pins.
+
+### 10.26 The module map, phase M1: the graph (2026-12-12)
+
+[The module map proposal](module-map-proposal.md), ruled option A for
+MM-1 to MM-13, is built in the new crate `mgv-map`, between
+`mgv-gallery` and `mgv-ui`. Phase M1 is the graph: `mgv map MODULE -o DIR
+--graph-only` writes `graph.json` (the areas in the module's order, every
+link with its grade, the counts) and opens no graphics card. Without
+`--graph-only` the command says the sheet and the web pages come later
+(phases M2 and M3, the same release).
+
+- **Static links are the toolset's rule**, not a copy: `mgv-map` takes
+  `mg-edit` (a new dependency of the viewer, as the proposal's §6 asked
+  for) and resolves each `LinkedTo` with `mg_edit::transition`
+  (`linked_in`, `destinations`, `destination`): a door for
+  `LinkedToFlags` 1, else a waypoint; among one tag the object the game
+  loads last, never the linking object; a destination in an area the
+  module's list leaves out is no destination. A trigger stands at the
+  center of its outline's box (`waypoint_position`).
+- **Scripted links** (MM-7, option A): a door, trigger or placeable with
+  no `LinkedTo` whose `OnClick`, `OnOpen`, `OnFailToOpen`,
+  `ScriptOnEnter` or `OnUsed` script calls a jump function is graded
+  guessed (its strings name objects in exactly one area, another area
+  where there are any) or unknown. The scan is of the text
+  (`mgv_map::scan`: comments skipped, strings of a tag's length); the
+  toolset's NWScript parser listing jump calls stays a request (proposal
+  §6). Only the module's and its haks' scripts are read: the game's own
+  are generic, and in XP1-Chapter 1 its `x0_evt_trigger` (a henchman's
+  `JumpToObject(oPC)`) on 23 triggers would add 19 unknowns and 4 false
+  guesses.
+- **Never a panic on a broken module**: an area of the list whose ARE or
+  GIT is missing or unreadable is reported in `unread` (and as a
+  warning) and left out; a module without `module.ifo` is an error.
+- Tags and names are text in the module's codepage
+  (`GameData::text_codepage`), names through the talk table.
+
+Measured against the proposal's prototype (§1.1, §1.3), the same on every
+count: XP1-Chapter 1, 39 areas, 79 static links, none dangling, 23
+guessed, 1 unknown; Chapter2, 79 areas, 160 static doors and 14 triggers,
+3 dangling, 4 guessed, 2 unknown.
+
+Tests: `mgv-map`'s unit tests on a module they author (both ways through
+a door, a dangling trigger, a tag two areas share, a guess and an
+unknown, a listed area without files, garbage IFO and GIT, the same
+bytes twice), the scan's own (comments, `StartNewModule`'s module, broken
+text), the corpus test `the_base_game_s_modules_link_as_measured`, and
+the command line's `map_writes_a_module_s_graph`.
+

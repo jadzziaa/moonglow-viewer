@@ -1,6 +1,7 @@
 # Update log
 
 ## 2026-12-12
+* **Feature**: [The plan](PLAN.md) §4 and §10.26: the module map's phase M1, the crate `mgv-map` and `mgv map --graph-only` (the areas and links of a module as `graph.json`, static links by the toolset's `mg_edit::transition`, scripted jumps graded); its counts match the prototype's on two modules of the base game.
 * **Update**: [The plan](PLAN.md) §10.25: the toolset pin moves from v5.21.1 to v5.23.0, releases of the toolset's editor; the viewer's code and pictures are unchanged.
 
 ## 2026-12-10

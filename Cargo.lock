@@ -269,7 +269,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parking_lot",
  "percent-encoding",
- "windows-sys 0.60.2",
+ "windows-sys 0.52.0",
  "wl-clipboard-rs",
  "x11rb",
 ]
@@ -1380,7 +1380,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2469,6 +2469,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "mg-edit"
+version = "0.0.0"
+source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.23.0#c6089057946268f8546f8713b05d1bc1b3aa8879"
+dependencies = [
+ "base64",
+ "glam",
+ "mg-core",
+ "mg-gff",
+ "mg-module",
+ "mg-resman",
+ "mg-rules",
+ "mg-schema",
+ "mg-set",
+ "mg-tiles",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "mg-erf"
 version = "0.0.0"
 source = "git+https://github.com/jadzziaa/moonglow-toolset?tag=v5.23.0#c6089057946268f8546f8713b05d1bc1b3aa8879"
@@ -2783,6 +2802,7 @@ dependencies = [
  "mg-testkit",
  "mgv-gallery",
  "mgv-library",
+ "mgv-map",
  "mgv-mdl",
  "mgv-stage",
  "serde_json",
@@ -2820,6 +2840,22 @@ dependencies = [
  "mg-testkit",
  "mg-tlk",
  "notify",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "mgv-map"
+version = "0.9.1"
+dependencies = [
+ "mg-core",
+ "mg-edit",
+ "mg-gff",
+ "mg-module",
+ "mg-resman",
+ "mg-rules",
+ "mg-testkit",
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
 ]
 
@@ -3496,7 +3532,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d8fae84b431384b68627d0f9b3b1245fcf9f46f6c0e3dc902e9dce64edd1967"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4096,7 +4132,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4462,7 +4498,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.5",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -5224,7 +5260,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

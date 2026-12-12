@@ -13,6 +13,7 @@ publish = false
 # Moonglow Viewer crates
 mgv-gallery = { path = "crates/mgv-gallery" }
 mgv-library = { path = "crates/mgv-library" }
+mgv-map = { path = "crates/mgv-map" }
 mgv-mdl = { path = "crates/mgv-mdl" }
 mgv-stage = { path = "crates/mgv-stage" }
 mgv-ui = { path = "crates/mgv-ui" }
@@ -22,6 +23,7 @@ mgv-ui = { path = "crates/mgv-ui" }
 mg-area = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.23.0", default-features = false }
 mg-2da = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.23.0" }
 mg-core = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.23.0" }
+mg-edit = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.23.0" }
 mg-gff = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.23.0" }
 mg-image = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.23.0" }
 mg-mdl = { git = "https://github.com/jadzziaa/moonglow-toolset", tag = "v5.23.0" }

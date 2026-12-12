@@ -58,8 +58,8 @@ compile and decompile back ends; the native compiler, ASCII writer,
 diagnostics and outline are the toolset's `mg-mdl`), `mgv-library`
 (layers over the game's load order, editor buffers, file watching, model
 cache), `mgv-stage` (actors, animation, particles, lights, rigs, camera,
-overlays, offscreen rendering), `mgv-gallery` (batch rendering), `mgv-ui`
-(the egui app); `apps/moonglow-viewer` (GUI) and `apps/mgv` (CLI);
+overlays, offscreen rendering), `mgv-gallery` (batch rendering), `mgv-map`
+(the module map), `mgv-ui` (the egui app); `apps/moonglow-viewer` (GUI) and `apps/mgv` (CLI);
 `packaging/` (release packages) and `docs/manual/` (the user manual).
 
 ## Documents

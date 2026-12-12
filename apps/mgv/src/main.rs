@@ -70,6 +70,24 @@ enum Cmd {
         #[command(flatten)]
         shot: AreaArgs,
     },
+    /// Maps a module: its areas and the links between them (doors,
+    /// triggers, scripted jumps), written to a folder. With --graph-only,
+    /// the links alone, as graph.json (no graphics card needed).
+    Map {
+        /// The module: a .mod file, a module folder, or a nasher project
+        /// (its folder or nasher.cfg). Its haks are read in its hak list's
+        /// order from the game's hak folders.
+        module: PathBuf,
+        /// The folder to write into (made if missing).
+        #[arg(short, long)]
+        output: PathBuf,
+        /// Write graph.json and stop.
+        #[arg(long)]
+        graph_only: bool,
+        /// Print what was written and the counts as JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Renders a model turning once around, as an animated PNG (or frames).
     Turntable {
         input: String,
@@ -680,6 +698,28 @@ fn run(cli: Cli) -> Result<()> {
             mgv_stage::render::save_png(&drawn.picture, &out)
                 .with_context(|| format!("writing {}", out.display()))?;
             eprintln!("{}", out.display());
+        }
+        Cmd::Map { module, output, graph_only, json } => {
+            let game = module_game(&cli, module)?;
+            let graph =
+                mgv_map::Graph::read(&game).map_err(|e| anyhow!("{}: {e}", module.display()))?;
+            for (area, why) in &graph.unread {
+                eprintln!("mgv: warning: {area}: not read ({why})");
+            }
+            if !graph_only {
+                bail!(
+                    "mgv map draws its sheet and web pages in a later version: pass --graph-only"
+                );
+            }
+            std::fs::create_dir_all(output).with_context(|| output.display().to_string())?;
+            let file = output.join("graph.json");
+            std::fs::write(&file, graph.to_json()).with_context(|| file.display().to_string())?;
+            if *json {
+                let out = serde_json::json!({ "written": [file], "counts": graph.counts });
+                println!("{}", serde_json::to_string_pretty(&out)?);
+            } else {
+                eprintln!("{}", file.display());
+            }
         }
         Cmd::Turntable { input, output, frames, frames_only, shot } => {
             if let (Some(o), false) = (output, frames_only) {
@@ -1891,6 +1931,31 @@ mod tests {
     /// `mgv area` looks straight down with north up, leaves the fading
     /// parts out and the objects too unless asked; night or day is the
     /// area's own unless one is asked for, and not both.
+    #[test]
+    fn map_writes_a_module_s_graph() {
+        let root = mg_testkit::corpus!();
+        let module = root.join("data/nwm/Chapter2.nwm");
+        if !module.is_file() {
+            eprintln!("skipped: no {}", module.display());
+            return;
+        }
+        let out = mg_testkit::scratch_dir("mgv_map_graph");
+        let (root, m, o) =
+            (root.to_str().unwrap(), module.to_str().unwrap(), out.to_str().unwrap());
+        let parse = |extra: &[&str]| {
+            let mut args = vec!["mgv", "--root", root, "--no-user-dir", "map", m, "-o", o];
+            args.extend(extra);
+            Cli::try_parse_from(args).unwrap()
+        };
+        assert!(super::run(parse(&[])).is_err(), "the sheet is not drawn yet");
+        super::run(parse(&["--graph-only"])).unwrap();
+        let graph: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(out.join("graph.json")).unwrap()).unwrap();
+        assert_eq!(graph["counts"]["areas"], 79);
+        assert_eq!(graph["entry"], "a08_barracks");
+        assert!(Cli::try_parse_from(["mgv", "map", "x.mod"]).is_err(), "-o is required");
+    }
+
     #[test]
     fn area_s_arguments() {
         let shot = |extra: &[&str]| {

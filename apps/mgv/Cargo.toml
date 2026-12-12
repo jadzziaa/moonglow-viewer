@@ -20,6 +20,7 @@ mg-render.workspace = true
 mg-resman.workspace = true
 mg-rules.workspace = true
 mgv-gallery.workspace = true
+mgv-map.workspace = true
 mgv-library.workspace = true
 mgv-mdl.workspace = true
 mgv-stage.workspace = true
