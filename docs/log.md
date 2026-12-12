@@ -1,5 +1,8 @@
 # Update log
 
+## 2026-12-12
+* **Update**: [The plan](PLAN.md) §10.24: the toolset pin moves from v5.21.1 to v5.23.0, releases of the toolset's editor; the viewer's code and pictures are unchanged.
+
 ## 2026-12-08
 * **Update**: [The plan](PLAN.md) §8: 0.9.1, with the framing of `mgv area` and its `--exposure` and `--even-light` (§10.23).
 * **Fix**: [The plan](PLAN.md) §10.23 and [the command line](manual/05-command-line.md): `mgv area` frames what the tiles show at any angle (a pitched picture fills the frame, black margin tiles left out); `--exposure` and `--even-light` for review sheets of dark interiors; a door hidden by the near wall explained in the manual.

@@ -1981,3 +1981,16 @@ the angle kept), `exposure_is_in_stops_of_linear_light`; the command
 line's `area_s_arguments` (the new options) and
 `a_shipped_module_s_area_is_drawn_whole` (Chapter 1's prison pitched:
 what it shows fills more than 0.85 of the picture, centered).
+
+### 10.24 Moonglow Toolset 5.23.0 (2026-12-12)
+
+Every toolset crate and egui_dock move from the tag `v5.21.1` to `v5.23.0`,
+the owner's order of work ("Viewer order: repin, map, locks") putting the
+pin first, before the module map takes `mg-edit` (§10.25). The two releases
+change the toolset's editor (the area view's tile tools and header,
+context menus, wrapped lines in the script editor); nothing in the
+viewer's code changes. Checked on augbench: the whole suite (release and
+debug, 182 passed, 19 ignored, the GPU suites on one device), the screens
+(14), clippy and rustfmt; and `mgv area` (Chapter 2's `a11_town_farm` and
+`a08_barracks` with their objects), `mgv render c_wolf` and `plc_chest1`
+give the same bytes at both pins.
