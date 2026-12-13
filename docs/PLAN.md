@@ -2307,3 +2307,26 @@ device), the screens, clippy and rustfmt; and `mgv area` (Chapter 2's
 `a11_town_farm` and `a08_barracks` with their objects), `mgv render c_wolf`
 and `plc_chest1`, and `mgv map --png-only` of Chapter 2 (`sheet.png` and
 `graph.json`) give the same bytes at both pins.
+
+### 10.31 Moonglow Toolset 5.25.0 (2026-12-13)
+
+Every toolset crate and egui_dock move from the tag `v5.24.0` to `v5.25.0`
+(the orchestrator's order of 13 December). The release changes the
+toolset's editor (the track theme color, nested scroll areas) and its
+renderer's readings of the client: a custom shader pair's declared uniform
+is zero where an MTR leaves it unset once another MTR sets it, the game's
+programs leave an MTR's Specularity and Roughness unread, and a DDS under
+the rippling procedure is mid-gray at half alpha. Nothing in the viewer's
+code changes. Checked on augbench: the whole suite (release and debug, one
+device), the screens, clippy and rustfmt; and `mgv area` (Chapter 2's
+`a11_town_farm` and `a08_barracks` with their objects), `mgv render c_wolf`
+and `plc_chest1`, and `mgv map --png-only` of Chapter 2 (`sheet.png` and
+`graph.json`) give the same bytes at both pins: the renderer's changes do
+not reach these pictures, and the toolset's own tests cover them. Of the
+33 screens, 27 are the same bytes and 6 differ, each the same on a second
+run: `light-decompiled` and `light-placeable` take the light theme's white
+panels (the toolset's owner's ruling "Crisp's white panels replace the
+grays"); in the three gallery screens only the stage differs, the creature
+caught later in its animation (1.52 s, not 1.27 s) because the screens
+step until the gallery's pictures are made; in `texture` 19 pixels of the
+cupboard differ by at most 12 of 255.

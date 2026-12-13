@@ -1,5 +1,8 @@
 # Update log
 
+## 2026-12-13
+* **Update**: [The plan](PLAN.md) §10.31: the toolset pin moves from v5.24.0 to v5.25.0 (the editor, and the renderer's readings of MTRs, custom shaders and rippling DDS textures); the viewer's code and its usual pictures are unchanged.
+
 ## 2026-12-12
 * **Update**: [The plan](PLAN.md) §8: 0.10.0 on toolset 5.24.0, with the module map (`mgv map`, §10.26 to §10.28) and `mgv --lock` (§10.29).
 * **Update**: [The plan](PLAN.md) §10.30: the toolset pin moves from v5.23.0 to v5.24.0, releases of the toolset's editor; the viewer's code and pictures are unchanged.
