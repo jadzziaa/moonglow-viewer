@@ -3,7 +3,13 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: claude-code/claude-fable-5-2, at: 2026-12-10T10:37:18Z }
+generated: { by: codex/gpt-6.3-astra, at: 2026-12-14T00:46:04Z }
+sources:
+  - id: toolset-526
+    resource: "https://github.com/jadzziaa/moonglow-toolset/tree/v5.26.0"
+    title: "mg-uikit header.rs and popover.rs, and vendor/egui_dock/MOONGLOW.md"
+  - id: viewer-526
+    resource: "git:e3adebd..4a7e2a0, Cargo.toml and Cargo.lock"
 ---
 
 # Moonglow Viewer: Plan
@@ -2329,33 +2335,33 @@ panels (the toolset's owner's ruling "Crisp's white panels replace the
 grays"); in the three gallery screens only the stage differs, the creature
 caught later in its animation (1.52 s, not 1.27 s) because the screens
 step until the gallery's pictures are made; in `texture` 19 pixels of the
-cupboard differ by at most 12 of 255. (Corrected under §10.32: the
-`texture` difference, and the gallery stage's, also come between two runs
-at one pin; they are not the toolset's.)
+cupboard differ by at most 12 of 255. Repeated captures at 5.26.0 showed
+the same variation in `texture` and differences in the gallery animation
+at a single tag. See §10.32.
 
 ### 10.32 Moonglow Toolset 5.26.0 (2026-12-13)
 
-Every toolset crate and egui_dock move from the tag `v5.25.0` to `v5.26.0`
-(the orchestrator's order of 13 December). The release adds to the kit
-(`mg_uikit::popover`'s `restore_focus_on_escape`, the header's
-`marked_switch`) and to the vendored egui_dock (its tenth patch,
-`WindowState::desktop`, for floating editor windows on their own desktop
-surfaces); the viewer uses neither, and its editor area is still the one
-`DockArea` shown inside the shell. Nothing in the viewer's code changes.
-`Cargo.lock` changes only the toolset crates' source lines: `cargo update
--p mg-core` would also move four crates back to windows-sys 0.52, which
-develop's lock had corrected, so the lock is develop's with the tag and
-commit replaced, and `cargo metadata --locked` accepts it.
+The Viewer now uses Toolset `v5.26.0` for its crates and the patched
+egui_dock. The kit adds `EditorHeader::restore_focus_on_escape` and
+`Popover::marked_switch`. The new `WindowState::desktop` field in
+egui_dock identifies a surface hosted in a desktop window. The Viewer
+uses none of these additions. Its editors still share one `DockArea`
+inside the main window [toolset-526].
 
-The usual pictures (§10.31's areas, models and Chapter 2's map) give the
-same bytes at both pins, and the whole suite (release and debug, 229
-passed, 19 ignored), the screens (14), clippy and rustfmt pass. The screens
-are not all the same bytes from one run to the next at one pin: in two
-runs at v5.26.0, five of the 33 differed (`background-popover`,
-`light-placeable`, `m6-gallery-tab`, `m6-narrow-1280`, `texture`), small
-speckles on the lit models (at most 19 of 255 on a few hundred pixels) and
-the gallery stage caught at another time of its animation (the screens
-step until the gallery's pictures are made). Against v5.25.0 six differed
-in the same ways and no more (`light-placeable` by the same 240 pixels as
-between two runs at one pin), and nothing in the panels, headers or
-popovers moved.
+Only the Toolset source changed in 30 lockfile entries. Running
+`cargo update -p mg-core --offline` on a copy of the previous lockfile
+also selected `windows-sys` 0.52.0 for six crates. The package names and
+versions alone hid the change. We kept the dependency lines restored in
+`e3adebd` and checked the full diff with the new tag and commit.
+`cargo metadata --locked` accepted the result [viewer-526].
+
+The release and debug suites each passed 229 tests with 19 ignored.
+All 14 screen tests passed. Clippy and rustfmt passed. The area, model,
+and Chapter 2 map outputs from §10.31 were byte-identical across tags.
+
+Six of 33 screenshots differed across tags. The differences were confined
+to the 3D views. Two runs at 5.26.0 also differed in five screenshots.
+The same 240 pixels changed in `light-placeable` in both comparisons.
+The gallery advances the animation until its thumbnails are ready, so
+the capture time can vary. The panels, headers, and popovers stayed in
+place.
