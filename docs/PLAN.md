@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T15:02:31Z }
+generated: { by: codex/gpt-6.3-astra, at: 2026-12-14T15:05:49Z }
 sources:
   - id: toolset-526
     resource: "https://github.com/jadzziaa/moonglow-toolset/tree/v5.26.0"
@@ -16,6 +16,9 @@ sources:
   - id: toolset-528
     resource: "https://github.com/jadzziaa/moonglow-toolset/compare/v5.27.0...v5.28.0"
     title: "Toolset v5.27.0 to v5.28.0, the crates and vendor folders"
+  - id: gallery-528
+    resource: "crates/mgv-ui/tests/screens.rs, pictures_made and gallery_panel"
+    title: "How the gallery test advances the animation before each capture"
 ---
 
 # Moonglow Viewer: Plan
@@ -2415,9 +2418,14 @@ the corpus required. All 14 screen tests passed on two runs. Clippy with
 warnings denied and rustfmt passed. The area, model, and Chapter 2 map
 outputs of §10.31 were byte-identical across tags.
 
-Six of 33 screenshots differed from 5.27.0, all inside the 3D views.
+On the first run, six of 33 screenshots differed from 5.27.0.
 `m6-d-timeline` and `texture` matched 5.27.0 on the second run.
-`background-popover` differed by the same 7 pixels as between two runs at
-5.26.0. The three gallery screenshots caught the stage at another time of
-its animation, as in §10.31 and §10.32. Nothing in the panels, headers or
-popovers moved.
+The seven pixels that differed in `background-popover` matched 5.27.0
+when the tests ran again on develop.
+
+The three gallery screenshots differed in the creature's pose, the
+timeline slider, and the time readout. The test advances the animation
+while it waits for the thumbnails [gallery-528]. For example,
+`m6-gallery-panel-models` captured the creature at 0.52 seconds on
+5.27.0 and 1.77 seconds on 5.28.0. The thumbnails and panel layout
+stayed the same.
