@@ -3,13 +3,16 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T01:26:15Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T09:32:53Z }
 sources:
   - id: toolset-526
     resource: "https://github.com/jadzziaa/moonglow-toolset/tree/v5.26.0"
     title: "mg-uikit header.rs and popover.rs, and vendor/egui_dock/MOONGLOW.md"
   - id: viewer-526
     resource: "git:e3adebd..4a7e2a0, Cargo.toml and Cargo.lock"
+  - id: toolset-527
+    resource: "https://github.com/jadzziaa/moonglow-toolset/compare/v5.26.0...v5.27.0"
+    title: "Toolset v5.26.0 to v5.27.0, the crates and vendor folders"
 ---
 
 # Moonglow Viewer: Plan
@@ -2365,3 +2368,25 @@ The same 240 pixels changed in `light-placeable` in both comparisons.
 The gallery advances the animation until its thumbnails are ready, so
 the capture time can vary. The panels, headers, and popovers stayed in
 place.
+
+### 10.33 Moonglow Toolset 5.27.0 (2026-12-14)
+
+The Viewer now uses Toolset `v5.27.0` (commit `8b59a500c`) for its crates
+and the patched egui_dock. Between the two tags only `mg-ui` changed in the
+Toolset's crates and vendor folders, for the area's sound and music
+previews in the Toolset's editor [toolset-527]. The Viewer does not depend
+on `mg-ui`, so every crate it builds has the same source at both tags.
+Viewer code is unchanged.
+
+The manifest changes only the 19 tags. The lockfile changes only the
+Toolset source in 30 entries. It was made from develop's lockfile with the
+tag and commit replaced, so the six `windows-sys` choices of §10.32 stay.
+`cargo metadata --locked` accepted it.
+
+The release and debug suites each passed 229 tests with 19 ignored, with
+the corpus required. All 14 screen tests passed. Clippy and rustfmt passed.
+The area, model, and Chapter 2 map outputs of §10.31 were byte-identical
+across tags, and across two runs at 5.26.0. Two screen runs at 5.27.0
+differed in five of 33 screenshots, the same run-to-run variation as in
+§10.32. The screenshots were not compared across tags, because no Viewer
+input changed.

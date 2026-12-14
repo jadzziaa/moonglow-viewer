@@ -1,5 +1,8 @@
 # Update log
 
+## 2026-12-14
+* [The plan](PLAN.md) §10.33 records the move to Toolset 5.27.0. Only the Toolset source lines change in the lockfile. Viewer code and output are unchanged.
+
 ## 2026-12-13
 * **Update**: [The plan](PLAN.md) §8: 0.10.1 on Toolset 5.26.0, after the Toolset moves in §10.31 and §10.32.
 * [The plan](PLAN.md) §10.32 records the move to Toolset 5.26.0, the six Windows dependency choices preserved in the lockfile, and the repeated screenshot checks. Viewer code is unchanged.
