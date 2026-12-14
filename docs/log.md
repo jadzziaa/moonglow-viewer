@@ -1,6 +1,7 @@
 # Update log
 
 ## 2026-12-13
+* **Update**: [The plan](PLAN.md) §10.32: the toolset pin moves from v5.25.0 to v5.26.0 (the kit's popover and header, egui_dock's desktop surfaces); the viewer's code is unchanged.
 * **Update**: [The plan](PLAN.md) §10.31: the toolset pin moves from v5.24.0 to v5.25.0 (the editor, and the renderer's readings of MTRs, custom shaders and rippling DDS textures); the viewer's code and its usual pictures are unchanged.
 
 ## 2026-12-12

@@ -2329,4 +2329,33 @@ panels (the toolset's owner's ruling "Crisp's white panels replace the
 grays"); in the three gallery screens only the stage differs, the creature
 caught later in its animation (1.52 s, not 1.27 s) because the screens
 step until the gallery's pictures are made; in `texture` 19 pixels of the
-cupboard differ by at most 12 of 255.
+cupboard differ by at most 12 of 255. (Corrected under §10.32: the
+`texture` difference, and the gallery stage's, also come between two runs
+at one pin; they are not the toolset's.)
+
+### 10.32 Moonglow Toolset 5.26.0 (2026-12-13)
+
+Every toolset crate and egui_dock move from the tag `v5.25.0` to `v5.26.0`
+(the orchestrator's order of 13 December). The release adds to the kit
+(`mg_uikit::popover`'s `restore_focus_on_escape`, the header's
+`marked_switch`) and to the vendored egui_dock (its tenth patch,
+`WindowState::desktop`, for floating editor windows on their own desktop
+surfaces); the viewer uses neither, and its editor area is still the one
+`DockArea` shown inside the shell. Nothing in the viewer's code changes.
+`Cargo.lock` changes only the toolset crates' source lines: `cargo update
+-p mg-core` would also move four crates back to windows-sys 0.52, which
+develop's lock had corrected, so the lock is develop's with the tag and
+commit replaced, and `cargo metadata --locked` accepts it.
+
+The usual pictures (§10.31's areas, models and Chapter 2's map) give the
+same bytes at both pins, and the whole suite (release and debug, 229
+passed, 19 ignored), the screens (14), clippy and rustfmt pass. The screens
+are not all the same bytes from one run to the next at one pin: in two
+runs at v5.26.0, five of the 33 differed (`background-popover`,
+`light-placeable`, `m6-gallery-tab`, `m6-narrow-1280`, `texture`), small
+speckles on the lit models (at most 19 of 255 on a few hundred pixels) and
+the gallery stage caught at another time of its animation (the screens
+step until the gallery's pictures are made). Against v5.25.0 six differed
+in the same ways and no more (`light-placeable` by the same 240 pixels as
+between two runs at one pin), and nothing in the panels, headers or
+popovers moved.
