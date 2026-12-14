@@ -1,6 +1,7 @@
 # Update log
 
 ## 2026-12-13
+* **Update**: [The plan](PLAN.md) §8: 0.10.1 on Toolset 5.26.0, after the Toolset moves in §10.31 and §10.32.
 * [The plan](PLAN.md) §10.32 records the move to Toolset 5.26.0, the six Windows dependency choices preserved in the lockfile, and the repeated screenshot checks. Viewer code is unchanged.
 * **Update**: [The plan](PLAN.md) §10.31: the toolset pin moves from v5.24.0 to v5.25.0 (the editor, and the renderer's readings of MTRs, custom shaders and rippling DDS textures); the viewer's code and its usual pictures are unchanged.
 

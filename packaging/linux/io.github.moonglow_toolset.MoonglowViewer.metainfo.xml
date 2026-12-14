@@ -50,6 +50,11 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.10.1" date="2026-12-13">
+      <description>
+        <p>Built on Moonglow Toolset 5.26.0. The light theme uses white panels.</p>
+      </description>
+    </release>
     <release version="0.10.0" date="2026-12-12">
       <description>
         <p>mgv map maps a module: its areas and the links between them, drawn as a stitched sheet of the exteriors and a web page that follows the doors and transitions. mgv --lock shares the graphics card with other programs that take the same locks.</p>
