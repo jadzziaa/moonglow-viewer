@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: codex/gpt-6.3-astra, at: 2026-12-14T15:05:49Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-16T11:03:52Z }
 sources:
   - id: toolset-526
     resource: "https://github.com/jadzziaa/moonglow-toolset/tree/v5.26.0"
@@ -16,6 +16,9 @@ sources:
   - id: toolset-528
     resource: "https://github.com/jadzziaa/moonglow-toolset/compare/v5.27.0...v5.28.0"
     title: "Toolset v5.27.0 to v5.28.0, the crates and vendor folders"
+  - id: toolset-529
+    resource: "https://github.com/jadzziaa/moonglow-toolset/compare/v5.28.0...v5.29.0"
+    title: "Toolset v5.28.0 to v5.29.0, the crates and vendor folders"
   - id: gallery-528
     resource: "crates/mgv-ui/tests/screens.rs, pictures_made and gallery_panel"
     title: "How the gallery test advances the animation before each capture"
@@ -2429,3 +2432,26 @@ while it waits for the thumbnails [gallery-528]. For example,
 `m6-gallery-panel-models` captured the creature at 0.52 seconds on
 5.27.0 and 1.77 seconds on 5.28.0. The thumbnails and panel layout
 stayed the same.
+
+### 10.35 Moonglow Toolset 5.29.0 (2026-12-16)
+
+The Viewer now uses Toolset `v5.29.0` (commit `5cfe67403`) for its crates
+and the patched egui_dock. Between the two tags only `mg-ui` changed in the
+Toolset's crates and vendor folders [toolset-529]. The Viewer does not
+depend on `mg-ui`, so every crate it builds has the same source at both
+tags. Viewer code is unchanged.
+
+The manifest changes only the 19 tags. The lockfile changes only the
+Toolset source in 30 entries, from develop's lockfile with the tag and
+commit replaced, so the six `windows-sys` choices of §10.32 stay.
+`cargo metadata --locked` accepted it.
+
+The release and debug suites each passed 229 tests with 19 ignored, with
+the corpus required. All 14 screen tests passed on two runs. Clippy with
+warnings denied and rustfmt passed. The area, model, and Chapter 2 map
+outputs of §10.31 were byte-identical across tags.
+
+Four of 33 screenshots differed from 5.28.0, all inside the 3D views.
+`m6-d-timeline` and `texture` matched 5.28.0 on the second run.
+`background-popover` (7 pixels) and `m6-narrow-1280` (132 pixels) differed
+in the same regions and by the same counts as between two runs at 5.26.0.
