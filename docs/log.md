@@ -1,5 +1,8 @@
 # Update log
 
+## 2026-12-17
+* [The plan](PLAN.md) §10.37 records the move to Toolset 5.31.0. Only the Toolset source lines change in the lockfile. Viewer code and output are unchanged.
+
 ## 2026-12-16
 * [The plan](PLAN.md) §10.36 records the move to Toolset 5.30.0. Only the Toolset source lines change in the lockfile. Viewer code and output are unchanged.
 * [The plan](PLAN.md) §10.35 records the move to Toolset 5.29.0. Only the Toolset source lines change in the lockfile. Viewer code and output are unchanged.
