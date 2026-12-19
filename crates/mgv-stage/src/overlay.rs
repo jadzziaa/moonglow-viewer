@@ -132,6 +132,9 @@ pub struct OverlayPass {
 impl OverlayPass {
     pub fn new(gpu: &Gpu) -> OverlayPass {
         let device = &gpu.device;
+        // Match the scene's targets. On OpenGL the renderer draws with
+        // one sample even when the view asks for four.
+        let samples = gpu.samples(SAMPLES);
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("overlay"),
             source: wgpu::ShaderSource::Wgsl(SHADER.into()),
@@ -172,7 +175,7 @@ impl OverlayPass {
                     stencil: Default::default(),
                     bias: Default::default(),
                 }),
-                multisample: wgpu::MultisampleState { count: SAMPLES, ..Default::default() },
+                multisample: wgpu::MultisampleState { count: samples, ..Default::default() },
                 fragment: Some(wgpu::FragmentState {
                     module: &shader,
                     entry_point: Some("fs"),

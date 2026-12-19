@@ -4,7 +4,7 @@ title: "The window's graphics adapter comes from mg-render's shared pick"
 description: "How the viewer's window picks its wgpu backends and adapter, why egui-wgpu's defaults are not used, and what is left out"
 tags: []
 status: stable
-generated: { by: agdb/0.3.0, at: 2026-12-19T10:52:49Z }
+generated: { by: codex/gpt-6.3-astra, at: 2026-12-19T12:12:07Z }
 touches: [crates/mgv-ui/src/graphics.rs, apps/moonglow-viewer/src/main.rs]
 asks:
   - "Which graphics backend does the viewer's window use, and why not OpenGL?"
@@ -21,5 +21,6 @@ Watch out:
 - With a selector set, egui-wgpu skips request_adapter: the surface check and the power order are ours. pick.index counts among the filtered adapters, not egui's list.
 - Start from WgpuSetupCreateNew::without_display_handle: eframe fills the display handle, which OpenGL needs on Wayland.
 - Tests pass WGPU_BACKEND's value and the adapter lister in; never set the variable in a test.
+- On OpenGL, a four-sample request can produce one-sample targets. Every overlay pass must call gpu.samples(SAMPLES) as the scene does. A fixed count crashed the first native frame on XWayland. The stage test overlays_show_faintly_where_the_scene_hides_them reproduces it with WGPU_BACKEND=gl EGL_PLATFORM=surfaceless on the workbench. Passed after matching counts, as did opening both native backends on Wayland and XWayland.
 - The viewer has no startup check (mg_render::probe) or failure records, unlike the toolset's window, and no setting. WGPU_BACKEND is the only override.
 - The Windows installer ships no dxcompiler.dll, so AMD there runs Direct3D 12 with FXC.

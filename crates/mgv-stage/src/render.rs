@@ -14,7 +14,8 @@ use crate::overlay::{Overlay, OverlayPass};
 /// values itself, so the target is not sRGB.
 pub const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
-/// Multisampling for 3D views and offscreen renders.
+/// Samples requested for 3D views and offscreen renders. [`Gpu::samples`]
+/// gives the count used by the renderer, targets and overlays.
 pub const SAMPLES: u32 = 4;
 
 /// A renderer with its own targets, resized to what is asked.

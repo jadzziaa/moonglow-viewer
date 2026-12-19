@@ -1,6 +1,8 @@
 # Update log
 
 ## 2026-12-19
+
+* [3D view](PLAN.md) overlays use the sample count the GPU selected. A native OpenGL window could close at startup when the scene used only one sample. Checked Automatic and forced OpenGL on Wayland and XWayland.
 * **Feature**: [The plan](PLAN.md) §10.38 and [Getting started](manual/01-getting-started.md): the window takes its graphics adapter by the Toolset's shared choice. OpenGL is started only where nothing else draws, AMD on Windows goes through Direct3D 12, and `WGPU_BACKEND` decides over both.
 
 ## 2026-12-17

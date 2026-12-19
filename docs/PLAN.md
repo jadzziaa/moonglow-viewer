@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-19T10:52:49Z }
+generated: { by: codex/gpt-6.3-astra, at: 2026-12-19T12:19:38Z }
 sources:
   - id: toolset-526
     resource: "https://github.com/jadzziaa/moonglow-toolset/tree/v5.26.0"
@@ -2548,9 +2548,24 @@ device test took Vulkan on Automatic (the instance had Vulkan alone) and
 OpenGL with `WGPU_BACKEND=gl`. The screens differ only as they do from one
 run to the next (§10.32).
 
+Checked in four native Linux windows on private KWin displays. Both
+Wayland and XWayland selected Vulkan on Automatic, and both honored
+`WGPU_BACKEND=gl` on the same Radeon RX 6950 XT. All four opened,
+reported the backend in the log and closed normally.
+
+The OpenGL window originally failed before drawing the first view.
+The renderer reduces the requested four samples to one on this backend.
+The overlay pipeline now uses `Gpu::samples(SAMPLES)` too. Reproduced
+the attachment mismatch in
+`overlays_show_faintly_where_the_scene_hides_them` with OpenGL. The test
+now passes on both OpenGL and Vulkan. The backdrop and transparent picture
+tests check partial pixel coverage on both. They use the edge of an
+opaque panel with multisampling and a half-transparent triangle with
+one sample. All 36 stage checks passed with both backends.
+
 Open:
 
-- The choice was not run on Windows or macOS, nor with a real window.
+- Check real windows on Windows and macOS.
 - The Windows installer carries no `dxcompiler.dll`, so Direct3D 12
   compiles with FXC there, which the Toolset found to fail some of the
   game's programs (they are then drawn with Moonglow's own). AMD GPUs on

@@ -1101,6 +1101,48 @@ fn a_dangly_mesh_swings_by_its_animation_not_by_the_world() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Keep testing partial coverage on a device that takes just one sample.
+/// With multisampling the edge of the opaque panel already supplies it.
+/// Otherwise give one of the panel's two triangles half opacity.
+fn coverage_panel(gpu: &mg_render::Gpu) -> &'static str {
+    if gpu.samples(mgv_stage::render::SAMPLES) > 1 {
+        return PANEL;
+    }
+    "newmodel panel
+setsupermodel panel NULL
+classification character
+beginmodelgeom panel
+node dummy panel
+  parent NULL
+endnode
+node trimesh face
+  parent panel
+  ambient 0 0 0
+  diffuse 1 1 1
+  verts 3
+    -1 0 0
+    1 0 0
+    1 0 2
+  faces 1
+    0 1 2 1 0 0 0 0
+endnode
+node trimesh glass
+  parent panel
+  ambient 0 0 0
+  diffuse 1 1 1
+  alpha 0.5
+  verts 3
+    -1 0 0
+    1 0 2
+    -1 0 2
+  faces 1
+    0 1 2 1 0 0 0 0
+endnode
+endmodelgeom panel
+donemodel panel
+"
+}
+
 /// A picture behind the stage: each pixel the stage over the picture by
 /// its coverage (from the stage drawn on black and on mid-gray, the
 /// smoothed edges with it), the picture itself where
@@ -1115,7 +1157,7 @@ fn a_backdrop_shows_behind_the_stage() {
     use mgv_stage::headless::{self, Shot};
     let Some(gpu) = gpu() else { return };
     let dir = scratch("backdrop");
-    std::fs::write(dir.join("panel.mdl"), PANEL).unwrap();
+    std::fs::write(dir.join("panel.mdl"), coverage_panel(&gpu)).unwrap();
     let mut lib = Library::open(None).unwrap();
     lib.open_file(&dir.join("panel.mdl")).unwrap();
     let mut stage = Stage::new(gpu.clone());
@@ -1244,7 +1286,7 @@ fn a_transparent_picture() {
     use mgv_stage::headless::{self, Shot};
     let Some(gpu) = gpu() else { return };
     let dir = scratch("transparent");
-    std::fs::write(dir.join("panel.mdl"), PANEL).unwrap();
+    std::fs::write(dir.join("panel.mdl"), coverage_panel(&gpu)).unwrap();
     let mut lib = Library::open(None).unwrap();
     lib.open_file(&dir.join("panel.mdl")).unwrap();
     let mut stage = Stage::new(gpu.clone());
