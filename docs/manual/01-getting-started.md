@@ -18,7 +18,11 @@ line. Without the game you can still open model files with their textures
 beside them.
 
 The 3D view needs a graphics card with Vulkan, Metal, DirectX 12 or
-OpenGL 3.3.
+OpenGL 3.3. The viewer chooses among them: Vulkan on Linux, Metal on
+macOS, and on Windows Vulkan, or DirectX 12 for an AMD card. It uses
+OpenGL only where nothing else draws. The Log panel says what was taken.
+To choose yourself, set the environment variable `WGPU_BACKEND` to
+`vulkan`, `dx12`, `metal` or `gl` before you start the viewer.
 
 ## Opening things
 

@@ -116,6 +116,19 @@ fn main() -> eframe::Result<()> {
     mg_core::release::set(env!("CARGO_PKG_VERSION"));
     // (The game's programs, once compiled, kept for the next run.)
     mgv_stage::set_shader_cache(mgv_stage::shader_cache_dir());
+    // The adapter is Moonglow's choice, as `mgv` takes it (`WGPU_BACKEND`
+    // decides over it).
+    let (wgpu_setup, graphics) = mgv_ui::graphics::window_setup(egui_wgpu::WgpuSetupCreateNew {
+        // Game textures are mostly BC-compressed: upload them as
+        // they are where the GPU can read them.
+        device_descriptor: std::sync::Arc::new(|adapter| wgpu::DeviceDescriptor {
+            label: Some("moonglow-viewer"),
+            required_features: adapter.features() & wgpu::Features::TEXTURE_COMPRESSION_BC,
+            required_limits: adapter.limits(),
+            ..Default::default()
+        }),
+        ..egui_wgpu::WgpuSetupCreateNew::without_display_handle()
+    });
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1440.0, 900.0])
@@ -124,17 +137,7 @@ fn main() -> eframe::Result<()> {
             .with_icon(window_icon())
             .with_drag_and_drop(true),
         wgpu_options: egui_wgpu::WgpuConfiguration {
-            wgpu_setup: egui_wgpu::WgpuSetup::CreateNew(egui_wgpu::WgpuSetupCreateNew {
-                // Game textures are mostly BC-compressed: upload them as
-                // they are where the GPU can read them.
-                device_descriptor: std::sync::Arc::new(|adapter| wgpu::DeviceDescriptor {
-                    label: Some("moonglow-viewer"),
-                    required_features: adapter.features() & wgpu::Features::TEXTURE_COMPRESSION_BC,
-                    required_limits: adapter.limits(),
-                    ..Default::default()
-                }),
-                ..egui_wgpu::WgpuSetupCreateNew::without_display_handle()
-            }),
+            wgpu_setup: egui_wgpu::WgpuSetup::CreateNew(wgpu_setup),
             ..Default::default()
         },
         persistence_path: eframe::storage_dir(APP_NAME).map(|d| d.join("app.ron")),
@@ -143,13 +146,14 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         APP_NAME,
         options,
-        Box::new(|cc| {
+        Box::new(move |cc| {
             let settings: Settings =
                 cc.storage.and_then(|s| eframe::get_value(s, SETTINGS_KEY)).unwrap_or_default();
             let mut viewer = Viewer::new(settings, Box::new(NativeDialogs));
             if let Some(rs) = &cc.wgpu_render_state {
                 viewer.set_render_state(rs.clone());
             }
+            graphics.tell(&mut viewer);
             // `moonglow-viewer path/to/model.mdl` opens it at start.
             if let Some(path) = std::env::args_os().nth(1) {
                 viewer.actions.push(Action::Open(PathBuf::from(path)));

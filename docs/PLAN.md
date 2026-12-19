@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T06:52:43Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-19T10:52:49Z }
 sources:
   - id: toolset-526
     resource: "https://github.com/jadzziaa/moonglow-toolset/tree/v5.26.0"
@@ -2508,3 +2508,55 @@ the 3D views. Three matched 5.30.0 in the other run. `background-popover`
 differed in both runs, by 7 pixels in one and by 2 pixels of 1 level in
 the other, two variations already seen between runs and tags since
 §10.32.
+
+### 10.38 The window's graphics adapter (2026-12-19)
+
+The window takes its adapter by the Toolset's shared choice
+(`mg_render::backend`, at the pinned v5.31.0), as `mgv` already did through
+`Gpu::headless`. Before, egui-wgpu made its instance with every backend and
+took wgpu's first adapter. An instance starts each backend it is given, so
+OpenGL's driver was loaded on machines that never draw with it, which
+crashed the Toolset on a laptop with an AMD and an NVIDIA GPU (its GitHub
+issue 69). The code is `mgv-ui/src/graphics.rs`, called from the app's
+`main`.
+
+- **Backends.** `instance_backends` gives the platform's (Vulkan on Linux,
+  Vulkan and Direct3D 12 on Windows, Metal on macOS). OpenGL is added only
+  where those have no hardware adapter. `WGPU_BACKEND` decides over all of
+  it, and a value that names no backend counts as not set and is said in
+  the Log panel. The options are `dx12::backend_options`.
+- **Adapter.** `pick_adapter` on Automatic, among the adapters that can
+  draw to the window, by egui's power preference. An AMD GPU on Windows is
+  taken through Direct3D 12. egui-wgpu does neither the order nor the
+  window check once it is given a selector, so the module does both.
+- **Said.** The Log panel names the adapter and why it was taken, and warns
+  of a fallback (OpenGL or a software adapter) nobody asked for.
+- **Not done.** No setting, and no startup check or record of failed
+  backends as the Toolset's window has. The tests' own device stays
+  egui_kittest's.
+
+Tests (`graphics::tests`, no GPU but for the last): the backends on each
+platform with and without a hardware adapter, what is started to look,
+`WGPU_BACKEND`'s values, the parts of the setup that stay, AMD on Windows,
+an adapter that cannot draw to the window, no adapter at all, the fallback
+warning, and a device opened through egui-wgpu.
+
+Checked on augbench: the release and debug suites (239 passed, 19 ignored,
+the corpus required), the screens (14), clippy with warnings denied and
+rustfmt. The pictures of §10.31 are byte-identical to develop's. The
+device test took Vulkan on Automatic (the instance had Vulkan alone) and
+OpenGL with `WGPU_BACKEND=gl`. The screens differ only as they do from one
+run to the next (§10.32).
+
+Open:
+
+- The choice was not run on Windows or macOS, nor with a real window.
+- The Windows installer carries no `dxcompiler.dll`, so Direct3D 12
+  compiles with FXC there, which the Toolset found to fail some of the
+  game's programs (they are then drawn with Moonglow's own). AMD GPUs on
+  Windows now take that path. `WGPU_BACKEND=vulkan` is the way back.
+- Where a hardware adapter is found but none can draw to the window,
+  OpenGL is no longer tried. The error names `WGPU_BACKEND`.
+- For the Toolset: the selector for egui-wgpu (the window check, the power
+  preference, the filtered index) is written in `apps/moonglow` and again
+  here. It belongs in a shared crate.

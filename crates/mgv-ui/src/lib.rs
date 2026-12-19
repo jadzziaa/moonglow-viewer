@@ -10,6 +10,7 @@ pub mod code;
 pub mod editor;
 mod effects;
 pub mod gallery;
+pub mod graphics;
 mod jobs;
 mod lighting;
 pub mod manual;

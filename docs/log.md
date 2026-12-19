@@ -1,5 +1,8 @@
 # Update log
 
+## 2026-12-19
+* **Feature**: [The plan](PLAN.md) §10.38 and [Getting started](manual/01-getting-started.md): the window takes its graphics adapter by the Toolset's shared choice. OpenGL is started only where nothing else draws, AMD on Windows goes through Direct3D 12, and `WGPU_BACKEND` decides over both.
+
 ## 2026-12-17
 * [The plan](PLAN.md) §10.37 records the move to Toolset 5.31.0. Only the Toolset source lines change in the lockfile. Viewer code and output are unchanged.
 
