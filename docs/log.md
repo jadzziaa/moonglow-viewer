@@ -2,6 +2,7 @@
 
 ## 2026-12-20
 
+* [Package checks](PLAN.md) §10.38 record how the license reader handles uppercase folders on Linux.
 * [The release list](PLAN.md) adds Viewer 0.11.0 on Toolset 5.33.0.
 * The Viewer uses Toolset 5.33.0. [The plan](PLAN.md) §10.39 records the picture comparisons. [The command line](manual/05-command-line.md) explains why the frame rate matters for flexible meshes.
 * The Windows installer includes DXC for the game's normal-mapped shaders. [Getting started](manual/01-getting-started.md) and [Troubleshooting](manual/06-troubleshooting.md) cover the graphics and compiler choices. [The plan](PLAN.md) §10.38 records the package checks.

@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: codex/gpt-6.3-astra, at: 2026-12-20T13:11:40Z }
+generated: { by: codex/gpt-6.3-astra, at: 2026-12-20T13:31:50Z }
 sources:
   - id: toolset-526
     resource: https://github.com/jadzziaa/moonglow-toolset/tree/v5.26.0
@@ -2581,6 +2581,10 @@ Drivers without shader model 6 may need `WGPU_DX12_COMPILER=fxc` or
 The package notice generator also picks up the Lucide, glslang and zstd
 licenses from the crates that bundle them. Checked the notices for Linux,
 Windows and both macOS architectures. Only the Windows set includes DXC.
+The trial AppImage for 0.11.0 missed the uppercase `LICENSES` folders of
+`enum-map` and `enum-map-derive`. The generator now reads the names as
+written on disk. The three license files from each crate appear in the
+notices for all four build targets.
 
 Open:
 

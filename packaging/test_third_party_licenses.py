@@ -25,6 +25,16 @@ class PackageNotices(unittest.TestCase):
         self.assertCountEqual(notices.licence_files(self.root),
                               [self.root / name for name in expected])
 
+    def test_uppercase_license_folders_in_crates_such_as_enum_map(self):
+        expected = ["Icons/LICENSE-lucide.txt", "LICENSES/Apache-2.0.txt",
+                    "LICENSES/CC0-1.0.txt", "LICENSES/MIT.txt", "LICENSES/fonts.txt"]
+        for name in expected + ["LICENSES/README.md", "Icons/catalog.txt"]:
+            path = self.root / name
+            path.parent.mkdir(exist_ok=True)
+            path.touch()
+        self.assertEqual(notices.licence_files(self.root),
+                         [self.root / name for name in expected])
+
     def test_dxc_needs_the_version_and_all_three_notices(self):
         names = ("VERSION.txt", "LICENSE-LLVM.txt", "LICENCE-MIT.txt", "ThirdPartyNotices.txt")
         for name in names:

@@ -32,10 +32,13 @@ DXC_NOTICES = ("LICENSE-LLVM.txt", "LICENCE-MIT.txt", "ThirdPartyNotices.txt")
 def licence_files(root):
     """A crate's license files, and those of what it bundles."""
     found = []
-    for d in [root] + [root / b for b in BUNDLED if (root / b).is_dir()]:
-        for f in sorted(d.iterdir()):
+    # Keep the spelling on disk. For example, enum-map ships LICENSES.
+    folders = [d for d in root.iterdir() if d.name.lower() in BUNDLED and d.is_dir()]
+    # Sort names as strings because Windows paths compare without regard to case.
+    for d in [root] + sorted(folders, key=lambda path: path.name):
+        for f in sorted(d.iterdir(), key=lambda path: path.name):
             name = f.name.lower()
-            bundled = d != root and d.name != "icons" and name.endswith(".txt")
+            bundled = d != root and d.name.lower() != "icons" and name.endswith(".txt")
             if f.is_file() and (name.startswith(LICENSE_FILES) or bundled):
                 found.append(f)
     # The Rust wrappers also compile the native sources in these folders.
