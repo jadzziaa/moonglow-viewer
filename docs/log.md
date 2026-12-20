@@ -1,5 +1,9 @@
 # Update log
 
+## 2026-12-20
+
+* The Windows installer includes DXC for the game's normal-mapped shaders. [Getting started](manual/01-getting-started.md) and [Troubleshooting](manual/06-troubleshooting.md) cover the graphics and compiler choices. [The plan](PLAN.md) §10.38 records the package checks.
+
 ## 2026-12-19
 
 * [3D view](PLAN.md) overlays use the sample count the GPU selected. A native OpenGL window could close at startup when the scene used only one sample. Checked Automatic and forced OpenGL on Wayland and XWayland.

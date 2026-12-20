@@ -8,7 +8,9 @@ for one target, not build or dev ones) with its license, followed by the
 license files each ships, the same text printed once for all the crates
 that share it.
 
-    packaging/third_party_licenses.py [--target TRIPLE] --output THIRD-PARTY-LICENSES.txt
+    packaging/third_party_licenses.py [--target TRIPLE] [--dxc DIR] --output THIRD-PARTY-LICENSES.txt
+
+For the Windows installer, pass the notices directory from windows/dxc.ps1.
 
 The file is UTF-8 (license files name their authors in every script),
 whatever the system's code page.
@@ -23,7 +25,8 @@ import sys
 PROGRAMS = ["moonglow-viewer", "mgv"]
 LICENSE_FILES = ("license", "licence", "copying", "notice", "unlicense", "copyright")
 # Folders with the licenses of what a crate bundles (fonts, ...).
-BUNDLED = ("fonts", "licenses", "licences")
+BUNDLED = ("fonts", "licenses", "licences", "icons")
+DXC_NOTICES = ("LICENSE-LLVM.txt", "LICENCE-MIT.txt", "ThirdPartyNotices.txt")
 
 
 def licence_files(root):
@@ -32,17 +35,40 @@ def licence_files(root):
     for d in [root] + [root / b for b in BUNDLED if (root / b).is_dir()]:
         for f in sorted(d.iterdir()):
             name = f.name.lower()
-            bundled = d != root and name.endswith(".txt")
+            bundled = d != root and d.name != "icons" and name.endswith(".txt")
             if f.is_file() and (name.startswith(LICENSE_FILES) or bundled):
                 found.append(f)
+    # The Rust wrappers also compile the native sources in these folders.
+    for folder in ("native/glslang", "zstd"):
+        for name in ("LICENSE.txt", "LICENSE", "COPYING"):
+            path = root / folder / name
+            if path.is_file():
+                found.append(path)
     return found
+
+
+def dxc_notices(folder):
+    """The version and all three notices for the DLL in the Windows package."""
+    result = {}
+    for name in ("VERSION.txt", *DXC_NOTICES):
+        path = folder / name
+        try:
+            text = path.read_text(encoding="utf-8-sig").strip()
+        except (OSError, UnicodeError) as error:
+            sys.exit(f"cannot read DXC file {path}: {error}")
+        if not text:
+            sys.exit(f"empty DXC file: {path}")
+        result[name] = text
+    return result
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--target", help="target triple (default: the host's)")
     ap.add_argument("--output", help="file to write (default: standard output)")
+    ap.add_argument("--dxc", type=pathlib.Path, help="DXC version and license folder")
     args = ap.parse_args()
+    dxc = dxc_notices(args.dxc) if args.dxc else None
     target = args.target or host()
     meta = json.loads(subprocess.check_output(
         ["cargo", "metadata", "--format-version", "1", "--locked",
@@ -96,6 +122,11 @@ def main():
             except OSError:
                 continue
             texts.setdefault(text, []).append(f"{p['name']} {p['version']} ({f.name})")
+    if dxc:
+        out.write(f"\nMicrosoft DirectX Shader Compiler {dxc['VERSION.txt']} (dxcompiler.dll)\n"
+                  "https://github.com/microsoft/DirectXShaderCompiler\n")
+        for name in DXC_NOTICES:
+            texts.setdefault(dxc[name], []).append(f"DirectX Shader Compiler ({name})")
     for text, users in texts.items():
         out.write("\n" + "=" * 78 + "\n")
         out.write("".join(f"{u}\n" for u in users))

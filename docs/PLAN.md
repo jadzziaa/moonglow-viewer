@@ -3,31 +3,34 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: codex/gpt-6.3-astra, at: 2026-12-19T12:19:38Z }
+generated: { by: codex/gpt-6.3-astra, at: 2026-12-20T13:07:23Z }
 sources:
   - id: toolset-526
-    resource: "https://github.com/jadzziaa/moonglow-toolset/tree/v5.26.0"
-    title: "mg-uikit header.rs and popover.rs, and vendor/egui_dock/MOONGLOW.md"
+    resource: https://github.com/jadzziaa/moonglow-toolset/tree/v5.26.0
+    title: mg-uikit header.rs and popover.rs, and vendor/egui_dock/MOONGLOW.md
   - id: viewer-526
-    resource: "git:e3adebd..4a7e2a0, Cargo.toml and Cargo.lock"
+    resource: git:e3adebd..4a7e2a0, Cargo.toml and Cargo.lock
   - id: toolset-527
-    resource: "https://github.com/jadzziaa/moonglow-toolset/compare/v5.26.0...v5.27.0"
-    title: "Toolset v5.26.0 to v5.27.0, the crates and vendor folders"
+    resource: https://github.com/jadzziaa/moonglow-toolset/compare/v5.26.0...v5.27.0
+    title: Toolset v5.26.0 to v5.27.0, the crates and vendor folders
   - id: toolset-528
-    resource: "https://github.com/jadzziaa/moonglow-toolset/compare/v5.27.0...v5.28.0"
-    title: "Toolset v5.27.0 to v5.28.0, the crates and vendor folders"
+    resource: https://github.com/jadzziaa/moonglow-toolset/compare/v5.27.0...v5.28.0
+    title: Toolset v5.27.0 to v5.28.0, the crates and vendor folders
   - id: toolset-529
-    resource: "https://github.com/jadzziaa/moonglow-toolset/compare/v5.28.0...v5.29.0"
-    title: "Toolset v5.28.0 to v5.29.0, the crates and vendor folders"
+    resource: https://github.com/jadzziaa/moonglow-toolset/compare/v5.28.0...v5.29.0
+    title: Toolset v5.28.0 to v5.29.0, the crates and vendor folders
   - id: toolset-530
-    resource: "https://github.com/jadzziaa/moonglow-toolset/compare/v5.29.0...v5.30.0"
-    title: "Toolset v5.29.0 to v5.30.0, the crates and vendor folders"
+    resource: https://github.com/jadzziaa/moonglow-toolset/compare/v5.29.0...v5.30.0
+    title: Toolset v5.29.0 to v5.30.0, the crates and vendor folders
   - id: toolset-531
-    resource: "https://github.com/jadzziaa/moonglow-toolset/compare/v5.30.0...v5.31.0"
-    title: "Toolset v5.30.0 to v5.31.0, the crates and vendor folders"
+    resource: https://github.com/jadzziaa/moonglow-toolset/compare/v5.30.0...v5.31.0
+    title: Toolset v5.30.0 to v5.31.0, the crates and vendor folders
+  - id: dxc
+    resource: https://github.com/microsoft/DirectXShaderCompiler/releases/tag/v1.9.2609
+    title: The x64 DirectX Shader Compiler used by the Windows installer
   - id: gallery-528
-    resource: "crates/mgv-ui/tests/screens.rs, pictures_made and gallery_panel"
-    title: "How the gallery test advances the animation before each capture"
+    resource: crates/mgv-ui/tests/screens.rs, pictures_made and gallery_panel
+    title: How the gallery test advances the animation before each capture
 ---
 
 # Moonglow Viewer: Plan
@@ -2563,13 +2566,22 @@ tests check partial pixel coverage on both. They use the edge of an
 opaque panel with multisampling and a half-transparent triangle with
 one sample. All 36 stage checks passed with both backends.
 
+The Windows installer now supplies `dxcompiler.dll` beside both programs.
+FXC fails on texture reads with derivatives in loops in the game's
+`fslit_nm` and `fslit_sm_nm`. DXC can compile those programs. The download
+script checks the same archive digest as Toolset 5.33.0. The x64 DLL
+matched the one in its Windows package byte for byte. The Viewer ships
+the LLVM, MIT and third-party notices with it and omits `dxil.dll`.
+Drivers without shader model 6 may need `WGPU_DX12_COMPILER=fxc` or
+`WGPU_BACKEND=vulkan`.
+
+The package notice generator also picks up the Lucide, glslang and zstd
+licenses from the crates that bundle them. Checked the notices for Linux,
+Windows and both macOS architectures. Only the Windows set includes DXC.
+
 Open:
 
 - Check real windows on Windows and macOS.
-- The Windows installer carries no `dxcompiler.dll`, so Direct3D 12
-  compiles with FXC there, which the Toolset found to fail some of the
-  game's programs (they are then drawn with Moonglow's own). AMD GPUs on
-  Windows now take that path. `WGPU_BACKEND=vulkan` is the way back.
 - Where a hardware adapter is found but none can draw to the window,
   OpenGL is no longer tried. The error names `WGPU_BACKEND`.
 - For the Toolset: the selector for egui-wgpu (the window check, the power

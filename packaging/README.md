@@ -27,6 +27,24 @@ at a release tag (`Cargo.toml`; the commit in `Cargo.lock`). The Flatpak
 build vendors every crate first (`cargo vendor`), then builds offline in
 the sandbox.
 
+## Direct3D 12 on Windows
+
+The installer puts Microsoft's DirectX Shader Compiler (`dxcompiler.dll`)
+beside both programs. Direct3D 12 uses it to compile game shaders, including
+normal-mapped materials that the older FXC compiler cannot handle.
+
+The Windows build runs `windows/dxc.ps1`. It downloads the same
+[DXC release](https://github.com/microsoft/DirectXShaderCompiler/releases/tag/v1.9.2609)
+as Toolset 5.33.0, checks the archive's SHA-256 and takes the x64
+`dxcompiler.dll` only. The installer omits `dxil.dll`. The script combines
+the archive's LLVM and MIT licenses with the matching third-party notices
+from `windows/dxc/`. The package lists all three in
+`THIRD-PARTY-LICENSES.txt`.
+
+When upgrading DXC, update the tag, archive name, digest, notices and link
+together. Run `python3 -m unittest discover -s packaging` to check the
+notice reader.
+
 ## Names
 
 The app ID `io.github.moonglow_toolset.MoonglowViewer` (macOS:

@@ -2,7 +2,7 @@
 ;
 ;   iscc /DVersion=0.1.0 /DSource=..\..\target\dist packaging\windows\moonglow-viewer.iss
 ;
-; Source holds moonglow-viewer.exe, mgv.exe and THIRD-PARTY-LICENSES.txt
+; Source holds moonglow-viewer.exe, mgv.exe, dxcompiler.dll and THIRD-PARTY-LICENSES.txt
 ; (packaging/windows/build-installer.ps1 puts them there). Installs per user
 ; by default (no administrator rights), per machine when chosen.
 
@@ -44,6 +44,7 @@ Name: addpath; Description: "Add the command-line tool (mgv) to PATH"; GroupDesc
 [Files]
 Source: "{#Source}\moonglow-viewer.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Source}\mgv.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Source}\dxcompiler.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"
 Source: "{#Source}\THIRD-PARTY-LICENSES.txt"; DestDir: "{app}"
 Source: "..\..\docs\manual\*"; DestDir: "{app}\manual"; Flags: recursesubdirs skipifsourcedoesntexist

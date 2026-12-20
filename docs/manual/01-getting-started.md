@@ -3,7 +3,7 @@ type: Manual Page
 title: Getting started
 description: What Moonglow Viewer needs, the ways to open models and game resources, and how each file type is shown.
 tags: [manual, opening, resources]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:08:17Z }
+generated: { by: codex/gpt-6.3-astra, at: 2026-12-20T13:07:23Z }
 ---
 
 # Getting started
@@ -17,12 +17,16 @@ folder with `data/nwn_base.key` in it), or set `NWN_ROOT` for the command
 line. Without the game you can still open model files with their textures
 beside them.
 
-The 3D view needs a graphics card with Vulkan, Metal, DirectX 12 or
-OpenGL 3.3. The viewer chooses among them: Vulkan on Linux, Metal on
-macOS, and on Windows Vulkan, or DirectX 12 for an AMD card. It uses
-OpenGL only where nothing else draws. The Log panel says what was taken.
+The 3D view needs a graphics card with Vulkan, Metal, Direct3D 12 or
+OpenGL 3.3. The viewer prefers Vulkan on Linux and Metal on macOS.
+On Windows it prefers Direct3D 12 for AMD cards and Vulkan for others.
+It tries OpenGL automatically only if it finds no suitable hardware
+adapter on the usual backends. The **Log** panel names the adapter and
+explains the choice.
+
 To choose yourself, set the environment variable `WGPU_BACKEND` to
-`vulkan`, `dx12`, `metal` or `gl` before you start the viewer.
+`vulkan`, `dx12`, `metal` or `gl` before you start the viewer or `mgv`.
+See [Troubleshooting](06-troubleshooting.md) if the window stays blank.
 
 ## Opening things
 
