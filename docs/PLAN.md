@@ -3,7 +3,7 @@ type: Plan
 title: 'Moonglow Viewer: Plan'
 description: The plan of Moonglow Viewer with its current status - what it does, the landscape of other tools, principles, architecture, phases, testing tiers, packaging and release, licensing.
 tags: [plan, architecture, testing, release]
-generated: { by: codex/gpt-6.3-astra, at: 2026-12-20T13:07:23Z }
+generated: { by: codex/gpt-6.3-astra, at: 2026-12-20T13:10:23Z }
 sources:
   - id: toolset-526
     resource: https://github.com/jadzziaa/moonglow-toolset/tree/v5.26.0
@@ -25,6 +25,9 @@ sources:
   - id: toolset-531
     resource: https://github.com/jadzziaa/moonglow-toolset/compare/v5.30.0...v5.31.0
     title: Toolset v5.30.0 to v5.31.0, the crates and vendor folders
+  - id: toolset-533
+    resource: https://github.com/jadzziaa/moonglow-toolset/compare/v5.31.0...v5.33.0
+    title: Toolset v5.31.0 to v5.33.0, including materials and dangly meshes
   - id: dxc
     resource: https://github.com/microsoft/DirectXShaderCompiler/releases/tag/v1.9.2609
     title: The x64 DirectX Shader Compiler used by the Windows installer
@@ -2587,3 +2590,28 @@ Open:
 - For the Toolset: the selector for egui-wgpu (the window check, the power
   preference, the filtered index) is written in `apps/moonglow` and again
   here. It belongs in a shared crate.
+
+### 10.39 Moonglow Toolset 5.33.0 (2026-12-20)
+
+The Viewer uses Toolset `v5.33.0` for the 19 tags in its manifest,
+including the patched dock. The lockfile changes the source of 30
+packages. Cargo tried to change six `windows-sys` selections again
+(§10.32). Restored those six lines and checked the complete lockfile
+against the previous pin and the published tag. Cargo accepted it with
+`--locked`.
+
+The debug and release suites each passed 239 tests with the corpus
+required. All 19 cases that normally run by hand passed separately.
+These include the game's compiler, the client picture comparison and
+the editor timing run. The 36 stage tests passed on OpenGL. Native
+Wayland and XWayland windows both took Vulkan on Automatic and OpenGL
+when requested. The six model, area and map outputs of §10.31 match
+5.31.0 byte for byte.
+
+The two sets of 33 screenshots showed the usual variation in gallery
+timing and a repeatable change in `readme-creature`. The new swing of
+flexible parts moved the left bound of the posed figure by 0.47 mm.
+Frame uses that bound, so even the grid changed slightly. In a separate
+comparison, holding the camera at the old bounds confined the difference
+to the figure. Omitting only the figure's swing on both tags gave
+byte-identical pictures. The Viewer keeps the new motion.

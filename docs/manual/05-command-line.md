@@ -3,7 +3,7 @@ type: Manual Page
 title: The command line
 description: The mgv command-line tool - pictures, turntables, moving pictures of animations, whole areas, galleries, model information, decompiling, compiling and linting without a window.
 tags: [manual, command-line, mgv]
-generated: { by: claude-code/claude-sonnet-5-5, at: 2026-12-12T18:00:00Z }
+generated: { by: codex/gpt-6.3-astra, at: 2026-12-20T13:07:23Z }
 ---
 
 # The command line
@@ -132,8 +132,11 @@ mgv lint mymodel.mdl --notes
   `mp4`, `avi`). `--anim` takes names or patterns, separated by commas
   (`walk,ca1slash*`), and only those are drawn. Each file lasts the
   length of its animation, from its start, at `--fps` frames a second.
-  Each animation starts on a stage that is set up again, so frame *i* is
-  the picture of `mgv render --anim ANIMATION --time` *i* `/ fps`. With
+  Each animation starts on a fresh stage. To compare frame *i* with a
+  still, use `mgv render --anim ANIMATION` with the same `--fps` and set
+  `--time` to *i* divided by the frame rate. Flexible parts such as hair
+  advance once per frame, so changing the frame rate can change their
+  swing even at the same time in the animation. With
   `--vfx`, `animate` writes one file, `NAME_vfxROW.gif`: the effects'
   whole sequence (what each effect model plays once, then one time what
   it loops), as long as the longest. A model with emitters gets files
