@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+* [The release list](PLAN.md) adds Viewer 0.11.1 on Toolset 5.33.0.
 * [The command line](manual/05-command-line.md) explains how to choose a pose for sheets and galleries and how tile size and labels affect the sheet dimensions.
 
 ## 2026-12-20

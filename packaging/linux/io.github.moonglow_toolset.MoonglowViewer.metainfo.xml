@@ -50,6 +50,11 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.11.1" date="2026-12-23">
+      <description>
+        <p>Contact sheets and galleries now show the animation you select with --anim. If a model lacks that animation, mgv reports the error and continues with the other models. The --size option for contact sheets sets the size of each tile and now accepts 512x512 as specified.</p>
+      </description>
+    </release>
     <release version="0.11.0" date="2026-12-20">
       <description>
         <p>Moonglow Viewer now chooses the graphics backend the same way as Moonglow Toolset 5.33.0. The Log panel shows the choice. The 3D view now opens on OpenGL systems where it could close during startup. Flexible parts such as hair and cloth move more like those in the game.</p>

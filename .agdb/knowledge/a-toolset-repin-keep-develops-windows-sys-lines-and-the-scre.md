@@ -7,13 +7,14 @@ status: stable
 generated: { by: codex/gpt-6.3-astra, at: 2026-12-20T13:10:41Z }
 verified:
   - { by: codex/gpt-6.3-astra, at: 2026-12-20T13:12:11Z }
+  - { by: agdb/0.3.0, at: 2026-12-23T08:24:16Z }
 touches: [Cargo.lock, crates/mgv-ui/tests/screens.rs]
 asks:
   - Why does cargo update -p mg-core change windows-sys in Cargo.lock?
   - How do I check that a Toolset update changes only the source entries in the lockfile?
   - Why do the Viewer screenshots differ from run to run?
   - Why did the grid change in readme-creature after a Toolset update?
-fingerprint: v3-2cf0f32fd09b24b1.b4a3fab22dae8ed8.937a10d7be20d8b9/fb56d62fa8d11157/15cf60a79b1e7d9f
+fingerprint: v3-2cf0f32fd09b24b1.664dbbd51068d7f4.937a10d7be20d8b9/fb56d62fa8d11157/15cf60a79b1e7d9f
 created: 2026-12-14
 author: august
 ---
