@@ -29,7 +29,7 @@ fn a_sheet_has_a_tile_per_item() {
     let mut lib = Library::open(Some(GameInstall::new(root, None, "en"))).unwrap();
     let items = [item("plc_a01"), item("c_golemerald"), item("no_such_model")];
     let shot = Shot { size: (96, 96), ..Default::default() };
-    let labelled = Options { shot: shot.clone(), columns: 2, labels: true };
+    let labelled = Options { shot: shot.clone(), animation: None, columns: 2, labels: true };
     let sheet = render(&mut lib, &gpu, &items, &labelled, &mut |_, _, _| {});
     assert_eq!(sheet.image.width, 192);
     assert!(sheet.image.height > 192, "two rows and their strips: {}", sheet.image.height);
@@ -37,7 +37,15 @@ fn a_sheet_has_a_tile_per_item() {
     assert_eq!(sheet.failed[0].0, "no_such_model");
     let again = render(&mut lib, &gpu, &items, &labelled, &mut |_, _, _| {});
     assert_eq!(again.image.data, sheet.image.data, "the same bytes for the same input");
-    let bare = Options { shot, columns: 0, labels: false };
+    let bare = Options { shot, animation: None, columns: 0, labels: false };
     let plain = render(&mut lib, &gpu, &items, &bare, &mut |_, _, _| {});
     assert_eq!((plain.image.width, plain.image.height), (192, 192), "as square as three make");
+
+    // A missing animation fails only that tile. The next model can still play it.
+    let mixed = [item("c_golemerald"), item("t_door01")];
+    let opened = Options { animation: Some("opened1".into()), ..bare };
+    let sheet = render(&mut lib, &gpu, &mixed, &opened, &mut |_, _, _| {});
+    assert_eq!(sheet.failed.len(), 1);
+    assert_eq!(sheet.failed[0].0, "c_golemerald");
+    assert!(sheet.failed[0].1.contains("no animation opened1"));
 }

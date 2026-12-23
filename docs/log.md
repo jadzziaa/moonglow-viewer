@@ -1,5 +1,9 @@
 # Update log
 
+## 2026-12-23
+
+* [The command line](manual/05-command-line.md) explains how to choose a pose for sheets and galleries and how tile size and labels affect the sheet dimensions.
+
 ## 2026-12-20
 
 * [Package checks](PLAN.md) §10.38 record how the license reader handles uppercase folders on Linux.

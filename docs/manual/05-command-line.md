@@ -3,7 +3,9 @@ type: Manual Page
 title: The command line
 description: The mgv command-line tool - pictures, turntables, moving pictures of animations, whole areas, galleries, model information, decompiling, compiling and linting without a window.
 tags: [manual, command-line, mgv]
-generated: { by: codex/gpt-6.3-astra, at: 2026-12-20T13:07:23Z }
+generated: { by: codex/gpt-6.3-astra, at: 2026-12-23T08:15:06Z }
+verified:
+  - { by: codex/gpt-6.3-astra, at: 2026-12-23T08:18:22Z }
 ---
 
 # The command line
@@ -35,6 +37,7 @@ mgv map mymodule/ -o map/                                 # the module's map: a 
 mgv gallery placeables -o gallery/ --size 256x256
 mgv gallery "c_*" -o creatures/
 mgv sheet build/ plc_a01 "c_drg*" -o sheet.png --columns 5 # one picture, a tile each
+mgv sheet t_door01 --anim opening1 --time 0.5 -o door.png # halfway through opening
 mgv info c_wererat                                        # JSON
 mgv decompile c_golemerald -o ascii/
 mgv compile ascii/c_golemerald.mdl                        # in process: no game, no window
@@ -315,11 +318,18 @@ mgv lint mymodel.mdl --notes
   build, the graphics driver). `--full` redraws everything;
   `--verify-cache` draws the pictures it would keep again and fails,
   naming them, where one comes out different (the new picture is kept).
-- **Contact sheets** (`sheet`): model files, folders of them, resource
-  names, or anything a gallery takes, into one PNG: a tile each (`--size`,
-  320x320 unless given) with its name and its width, depth and height in
-  meters under it (`--no-labels` leaves them out), `--columns` to a row.
-  What cannot be shown keeps its tile, with the reason in it.
+- **Contact sheets** (`sheet`) put model files, folders of them, resource
+  names, or anything a gallery takes into one PNG. `--size` sets the
+  picture size **per tile** (320x320 by default). With `--columns 7` and
+  `--size 400x520`, a full row is 2800 pixels wide. The strip under each
+  picture adds height and shows the name, width, depth and height in
+  meters. `--no-labels` omits the strip.
+- **Poses in sheets and galleries** follow the same rules as `render`.
+  `--anim` selects one animation by name for each model and `--time`
+  selects the moment in seconds. Without `--anim`, each model plays its
+  default. If a model lacks the requested animation, `mgv` reports the
+  error for that item and continues with the others. A failed item keeps
+  its tile on a sheet, with the reason in the label.
 - **Facts** (`info`): a model's nodes, faces, animations and textures as
   JSON. The textures are those the game loads to draw it, as Moonglow
   Toolset lists them (`mg model-files`, the Appearance Gallery): with

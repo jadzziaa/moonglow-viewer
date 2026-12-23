@@ -31,6 +31,21 @@ pub struct Shown {
     pub target: crate::vfx::Target,
 }
 
+impl Shown {
+    /// Loop the requested animation on the base actor before stepping the
+    /// stage. With no request, keep the subject's default sequence.
+    pub fn play_animation(&self, stage: &mut Stage, animation: Option<&str>) -> Result<(), String> {
+        let Some(name) = animation else { return Ok(()) };
+        let actor = stage.actor_mut(self.base).ok_or("no base actor")?;
+        if actor.animations.find(name).is_none() {
+            let names: Vec<&str> = actor.animations.names().collect();
+            return Err(format!("no animation {name} (it has: {})", names.join(", ")));
+        }
+        actor.player.play(Some(name), crate::PlayMode::Loop);
+        Ok(())
+    }
+}
+
 /// What a model plays when shown on its own: what the game plays for its
 /// kind of model (the toolset's `notes_models.md` C1), looped. An effect's
 /// model alone is one fired at a location, as the toolset's area scene

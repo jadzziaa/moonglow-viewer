@@ -28,7 +28,7 @@ fn a_creature_s_key_follows_its_parts() {
     let look = CreatureLook::new(6);
     let creature = item("human", What::Creature(look));
     let (shot, drawn) = (Shot::default(), Drawn::new("test"));
-    let before = input_hash(&lib, &creature, &shot, &drawn);
+    let before = input_hash(&lib, &creature, &shot, None, &drawn);
     let preview = subject::creature_preview(&lib, &look).unwrap();
     let part = preview.parts.iter().find(|p| p.model != preview.base.model).expect("a part");
     let key = ResKey::parse(&part.model, ResType::MDL).unwrap();
@@ -37,9 +37,9 @@ fn a_creature_s_key_follows_its_parts() {
     let dir = scratch("creature");
     std::fs::write(dir.join(format!("{}.mdl", part.model)), bytes).unwrap();
     lib.add_folder(&dir);
-    assert_ne!(input_hash(&lib, &creature, &shot, &drawn), before, "{} changed", part.model);
+    assert_ne!(input_hash(&lib, &creature, &shot, None, &drawn), before, "{} changed", part.model);
     let other = item("dwarf", What::Creature(CreatureLook::new(0)));
-    assert_ne!(input_hash(&lib, &other, &shot, &drawn), before, "another row");
+    assert_ne!(input_hash(&lib, &other, &shot, None, &drawn), before, "another row");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -61,6 +61,7 @@ fn verifying_the_cache_finds_a_changed_picture() {
     ];
     let mut opts = Options {
         shot: Shot { size: (64, 64), ..Default::default() },
+        animation: None,
         out: out.clone(),
         title: "verify".into(),
         incremental: true,
@@ -90,7 +91,7 @@ fn a_blueprint_s_key_follows_its_parts() {
     let input = "nw_bandit001.utc";
     let bandit = item("bandit", What::Blueprint(input.into()));
     let (shot, drawn) = (Shot::default(), Drawn::new("test"));
-    let before = input_hash(&lib, &bandit, &shot, &drawn);
+    let before = input_hash(&lib, &bandit, &shot, None, &drawn);
     let data = lib.get(&ResKey::from_filename(input).unwrap()).unwrap().into_owned();
     let preview = subject::blueprint_preview(&lib, ResType::UTC, input, &data).unwrap();
     let part = preview.parts.iter().find(|p| p.model != preview.base.model).expect("a part");
@@ -100,7 +101,7 @@ fn a_blueprint_s_key_follows_its_parts() {
     let dir = scratch("blueprint");
     std::fs::write(dir.join(format!("{}.mdl", part.model)), bytes).unwrap();
     lib.add_folder(&dir);
-    assert_ne!(input_hash(&lib, &bandit, &shot, &drawn), before, "{} changed", part.model);
+    assert_ne!(input_hash(&lib, &bandit, &shot, None, &drawn), before, "{} changed", part.model);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -122,6 +123,7 @@ fn a_gallery_from_a_manifest_keeps_its_cameras() {
     let items = mgv_gallery::select(&mut lib, &Source::List(list)).unwrap();
     let opts = |out: &str| Options {
         shot: Shot { size: (64, 64), ..Default::default() },
+        animation: None,
         out: dir.join(out),
         title: out.into(),
         incremental: true,

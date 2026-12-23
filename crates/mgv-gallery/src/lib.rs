@@ -348,6 +348,8 @@ fn table_items(lib: &Library, t: Table) -> Result<Vec<Item>, GalleryError> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Options {
     pub shot: Shot,
+    /// The animation to play on each subject, or its own default.
+    pub animation: Option<String>,
     pub out: PathBuf,
     pub title: String,
     /// Skip items whose inputs have not changed since the last run.
@@ -597,17 +599,24 @@ impl Fnv {
 /// by its vertices where they are drawn.
 const PICTURES: &str = "3";
 
-/// Everything that decides an item's picture: what draws it (`drawn`), the
-/// shot, and what it draws. A model: it, its supermodels and the textures
-/// its meshes name. A file: its bytes, and the same for its supermodels and
-/// textures, those beside it first. A creature: its parts as the toolset
-/// composes them (each part's model, attachment, scale, colours and texture
-/// swaps), and the same for each part's model.
-pub fn input_hash(lib: &Library, item: &Item, shot: &Shot, drawn: &Drawn) -> String {
+/// The picture depends on the renderer (`drawn`), shot, animation and
+/// subject. For a model, include its supermodels and the textures its
+/// meshes name. For a file, check beside it first. For a creature, include
+/// each part's model, attachment, scale, colors and texture swaps.
+pub fn input_hash(
+    lib: &Library,
+    item: &Item,
+    shot: &Shot,
+    animation: Option<&str>,
+    drawn: &Drawn,
+) -> String {
     let mut h = Fnv::new();
     h.add(drawn.0.as_bytes());
     h.add(PICTURES.as_bytes());
     h.add(format!("{shot:?}").as_bytes());
+    if let Some(name) = animation {
+        h.add(name.as_bytes());
+    }
     h.add(format!("{:?}", item.what).as_bytes());
     h.add(format!("{:?}", item.frame).as_bytes());
     let mut beside = None;
@@ -786,13 +795,14 @@ pub fn run(
     std::fs::create_dir_all(&images).map_err(|e| io(&images, e))?;
     let before = if opts.incremental { previous(&opts.out) } else { BTreeMap::new() };
     let drawn = Drawn::of(lib, gpu);
+    let animation = opts.animation.as_deref();
     let mut stage = Stage::new(gpu.clone());
     let mut viewport = Viewport::new(gpu);
     let mut entries = Vec::with_capacity(items.len());
     let mut stale = Vec::new();
     for (i, item) in items.iter().enumerate() {
         progress(i, items.len(), item);
-        let hash = input_hash(lib, item, &opts.shot, &drawn);
+        let hash = input_hash(lib, item, &opts.shot, animation, &drawn);
         let file = format!("images/{}.png", item.id);
         let path = opts.out.join(&file);
         if let Some((_, info, camera)) = before.get(&item.id).filter(|(h, ..)| *h == hash)
@@ -813,7 +823,7 @@ pub fn run(
             }
             // Drawn again: the same bytes, or the key missed an input (the
             // new picture replaces the old below).
-            if let Ok(()) = show(&mut stage, lib, item) {
+            if let Ok(()) = show(&mut stage, lib, item, animation) {
                 let (img, _) = picture(&mut stage, &mut viewport, lib, &opts.shot, &item.frame);
                 if std::fs::read(&path).is_ok_and(|old| old == render::png_bytes(&img)) {
                     entries.push(kept);
@@ -822,7 +832,7 @@ pub fn run(
             }
             stale.push(item.id.clone());
         }
-        let shown = show(&mut stage, lib, item);
+        let shown = show(&mut stage, lib, item, animation);
         let entry = match shown {
             Ok(_) => {
                 let (img, cam) = picture(&mut stage, &mut viewport, lib, &opts.shot, &item.frame);
@@ -867,8 +877,13 @@ pub struct Run {
 }
 
 /// Puts an item on the stage, alone.
-pub(crate) fn show(stage: &mut Stage, lib: &mut Library, item: &Item) -> Result<(), String> {
-    match &item.what {
+pub(crate) fn show(
+    stage: &mut Stage,
+    lib: &mut Library,
+    item: &Item,
+    animation: Option<&str>,
+) -> Result<(), String> {
+    let shown = match &item.what {
         What::Model(name) => ResKey::parse(name, ResType::MDL)
             .ok_or_else(|| format!("{name}: not a resource name"))
             .and_then(|k| lib.open_resource(k).map_err(|e| e.to_string()))
@@ -882,8 +897,8 @@ pub(crate) fn show(stage: &mut Stage, lib: &mut Library, item: &Item) -> Result<
             .open_input(input)
             .map_err(|e| e.to_string())
             .and_then(|o| subject::show(stage, lib, &o).map_err(|e| e.to_string())),
-    }
-    .map(|_| ())
+    }?;
+    shown.play_animation(stage, animation)
 }
 
 /// The manifest (`manifest.json`) and the page (`index.html`).
@@ -997,7 +1012,7 @@ mod tests {
             what: What::File(dir.join("a.mdl")),
             frame: Frame::Subject,
         };
-        let key = |lib: &Library, item: &Item| input_hash(lib, item, &shot, &drawn);
+        let key = |lib: &Library, item: &Item| input_hash(lib, item, &shot, None, &drawn);
         let first = key(&lib, &file);
         assert_eq!(key(&lib, &file), first, "the same inputs, the same key");
         write("other.tga", "changed");
@@ -1025,7 +1040,7 @@ mod tests {
         lib.changed();
         assert_ne!(key(&lib, &named), before, "a model's supermodel's texture");
         assert_ne!(
-            input_hash(&lib, &named, &shot, &Drawn::new("another driver")),
+            input_hash(&lib, &named, &shot, None, &Drawn::new("another driver")),
             key(&lib, &named),
             "what draws it"
         );
@@ -1100,9 +1115,9 @@ mod tests {
         assert_eq!(camera_of(&Value::Null), None);
     }
 
-    /// The frame is part of the key.
+    /// Both the animation and the frame are part of the key.
     #[test]
-    fn the_frame_is_in_the_key() {
+    fn the_animation_and_frame_are_in_the_key() {
         let lib = Library::open(None).unwrap();
         let (shot, drawn) = (Shot::default(), Drawn::new("test"));
         let mut item = Item {
@@ -1112,11 +1127,14 @@ mod tests {
             what: What::Model("x".into()),
             frame: Frame::Subject,
         };
-        let subject = input_hash(&lib, &item, &shot, &drawn);
+        let subject = input_hash(&lib, &item, &shot, None, &drawn);
+        let closed = input_hash(&lib, &item, &shot, Some("closed"), &drawn);
+        assert_ne!(subject, closed);
+        assert_ne!(closed, input_hash(&lib, &item, &shot, Some("opened1"), &drawn));
         item.frame = Frame::Box(Vec3::ZERO, Vec3::ONE);
-        let boxed = input_hash(&lib, &item, &shot, &drawn);
+        let boxed = input_hash(&lib, &item, &shot, None, &drawn);
         item.frame = Frame::Box(Vec3::ZERO, Vec3::splat(2.0));
-        assert!(subject != boxed && boxed != input_hash(&lib, &item, &shot, &drawn));
+        assert!(subject != boxed && boxed != input_hash(&lib, &item, &shot, None, &drawn));
     }
 
     #[test]

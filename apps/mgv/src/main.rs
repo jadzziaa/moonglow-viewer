@@ -206,6 +206,9 @@ enum Cmd {
     },
     /// Renders many models into one picture, a tile each with its name and
     /// size under it (a contact sheet).
+    #[command(mut_arg("size", |arg| arg
+        .help("Size of each tile in pixels, WIDTHxHEIGHT (labels add height)")
+        .default_value("320x320")))]
     Sheet {
         /// What to show: model files, folders of them, resource names, or
         /// anything `gallery` takes (a name pattern, a 2DA, a hak).
@@ -223,7 +226,6 @@ enum Cmd {
         /// At most this many tiles (the first ones).
         #[arg(long)]
         limit: Option<usize>,
-        /// A tile's size and picture (`--size` defaults to 320x320 here).
         #[command(flatten)]
         shot: ShotArgs,
     },
@@ -838,6 +840,7 @@ fn run(cli: Cli) -> Result<()> {
             let gpu = mg_render::Gpu::headless().ok_or_else(|| anyhow!("no GPU adapter found"))?;
             let opts = mgv_gallery::Options {
                 shot: shot.to_shot(&lib)?,
+                animation: shot.anim.clone(),
                 out: output.clone(),
                 title: title.clone().unwrap_or_else(|| source.clone()),
                 incremental: !*full,
@@ -908,13 +911,9 @@ fn run(cli: Cli) -> Result<()> {
                 items.truncate(*n);
             }
             let gpu = mg_render::Gpu::headless().ok_or_else(|| anyhow!("no GPU adapter found"))?;
-            let mut shot_args = shot.clone();
-            // (The option's own default is a single picture's.)
-            if shot_args.size == "512x512" {
-                shot_args.size = "320x320".into();
-            }
             let opts = mgv_gallery::sheet::Options {
-                shot: shot_args.to_shot(&lib)?,
+                shot: shot.to_shot(&lib)?,
+                animation: shot.anim.clone(),
                 columns: columns.unwrap_or(0),
                 labels: !*no_labels,
             };
@@ -1427,14 +1426,7 @@ fn staged_on(
     for m in shown.missing.iter().filter(|_| tell) {
         eprintln!("mgv: {input}: model {m} not found");
     }
-    if let Some(anim) = &shot.anim {
-        let a = stage.actor_mut(shown.base).expect("just added");
-        if a.animations.find(anim).is_none() {
-            let names: Vec<&str> = a.animations.names().collect();
-            bail!("{input}: no animation {anim} (it has: {})", names.join(", "));
-        }
-        a.player.play(Some(anim), mgv_stage::PlayMode::Loop);
-    }
+    shown.play_animation(&mut stage, shot.anim.as_deref()).map_err(|e| anyhow!("{input}: {e}"))?;
     stage.model_lights = !shot.no_model_lights;
     stage.lighting = lighting(lib, &shot.light, shot.fog)?;
     Ok(Staged { stage, name, effects })
@@ -1693,8 +1685,56 @@ mod tests {
           node trimesh tri\n    parent walker\n    positionkey\n      0 0 0 0\n      1 0 0 1\n    endlist\n  endnode\n\
         doneanim rise walker\n\
         newanim sway walker\n  length 0.5\n  transtime 0\n  node dummy walker\n    parent NULL\n  endnode\n\
+          node trimesh tri\n    parent walker\n    orientationkey\n      0 0 0 1 0\n      0.5 0 0 1 1.57\n    endlist\n  endnode\n\
         doneanim sway walker\n\
         donemodel walker\n";
+
+    #[test]
+    fn sheet_size_is_per_tile() {
+        let size = |command, extra: &[&str]| {
+            let mut args = vec!["mgv", command, "walker", "-o", "out"];
+            args.extend(extra);
+            match Cli::try_parse_from(args).unwrap().cmd {
+                Cmd::Sheet { shot, .. } | Cmd::Render { shot, .. } => shot.size,
+                _ => unreachable!(),
+            }
+        };
+        assert_eq!(size("sheet", &[]), "320x320");
+        assert_eq!(size("sheet", &["--size", "512x512"]), "512x512");
+        assert_eq!(size("render", &[]), "512x512");
+    }
+
+    /// A loose model turns in place during sway. Changing only the animation
+    /// must also invalidate the gallery's previous picture.
+    #[test]
+    fn sheet_and_gallery_match_render_at_the_requested_pose() {
+        mg_testkit::gpu::hold();
+        if mg_render::Gpu::headless().is_none() {
+            eprintln!("skipped: no GPU adapter");
+            return;
+        }
+        let dir = mg_testkit::scratch_dir("mgv_batch_pose");
+        let model = dir.join("walker.mdl");
+        std::fs::write(&model, WALKER).unwrap();
+        let draw = |command: &str, anim: &str, extra: &[&str]| {
+            let gallery = command == "gallery";
+            let input = if gallery { &dir } else { &model };
+            let output =
+                dir.join(if gallery { "gallery".into() } else { format!("{command}.png") });
+            let mut args =
+                vec!["mgv", command, input.to_str().unwrap(), "-o", output.to_str().unwrap()];
+            args.extend(["--no-game", "--no-user-dir", "--no-game-shaders"]);
+            args.extend(["--anim", anim, "--time", "0.25", "--size", "96x96"]);
+            args.extend(extra);
+            super::run(Cli::try_parse_from(args).unwrap()).unwrap();
+            std::fs::read(if gallery { output.join("images/walker.png") } else { output }).unwrap()
+        };
+        let still = draw("render", "sway", &[]);
+        assert!(draw("sheet", "sway", &["--no-labels"]) == still, "one tile matches render");
+        assert!(draw("gallery", "rise", &[]) != still, "the poses differ");
+        assert!(draw("gallery", "sway", &[]) == still, "gallery changed pose");
+        assert!(draw("gallery", "sway", &["--verify-cache"]) == still, "verified the pose");
+    }
 
     /// `mgv animate`: a file per animation, named for it, as many frames
     /// as it lasts; `--anim` picks by pattern; an item of a list that

@@ -15,6 +15,8 @@ use crate::Item;
 pub struct Options {
     /// Each tile's picture (`size` is a tile's).
     pub shot: Shot,
+    /// The animation to play on each subject, or its own default.
+    pub animation: Option<String>,
     /// Tiles in a row (0: as square a sheet as the items make).
     pub columns: usize,
     /// Names and sizes under the tiles.
@@ -152,7 +154,7 @@ pub fn render(
     for (i, item) in items.iter().enumerate() {
         progress(i, items.len(), item);
         let (x0, y0) = ((i % columns) as u32 * tw, (i / columns) as u32 * (th + strip));
-        let shown = crate::show(&mut stage, lib, item);
+        let shown = crate::show(&mut stage, lib, item, opts.animation.as_deref());
         let second = match &shown {
             Ok(()) => {
                 let tile =
